@@ -50,18 +50,54 @@ services:
       # retry loop and the bill. 0 switches the limit off.
       RAG_RATE_PER_MINUTE: ${RAG_RATE_PER_MINUTE:-20}
       RAG_RATE_BURST: ${RAG_RATE_BURST:-10}
-      # The learner catalogue, which is a second index in the same mounted
-      # directory rather than more rows in the first one — learners must never
-      # be shown the controller and table names the first index is made of.
-      # Unset, /learner/* reports that it is not configured and the developer
-      # endpoints carry on unaffected.
-      RAG_LEARNER_INDEX_PATH: ${RAG_LEARNER_INDEX_PATH:-/index/learner-index.sqlite}
+      # The learner catalogue, which is a second index rather than more rows
+      # in the first one — learners must never be shown the controller and
+      # table names the first index is made of. Unset, /learner/* reports that
+      # it is not configured and the developer endpoints carry on unaffected.
+      #
+      # In its own writable directory, not beside the developer index. That
+      # one is mounted read-only on purpose and stays that way: it is a map of
+      # the client's whole database, and nothing should be able to change what
+      # those answers are built from. The catalogue is the opposite case — the
+      # customer replaces it themselves, several times a month, through
+      # POST /learner/index.
+      #
+      # Upgrading a deployment that had it under /index: move the file once.
+      #     docker compose down
+      #     mv ./index/learner-index.sqlite ./catalogue/
+      # Or keep it where it is by setting RAG_LEARNER_INDEX_PATH back — but
+      # then uploads fail, because /index is read-only.
+      RAG_LEARNER_INDEX_PATH: ${RAG_LEARNER_INDEX_PATH:-/catalogue/learner-index.sqlite}
+      # What lets a caller replace the catalogue, as X-Admin-Key. Deliberately
+      # not one of RAG_API_KEY above: those are held by systems that ask
+      # questions, and the LMS back end is one of them. Unset disables the
+      # upload endpoints rather than opening them — see app/auth.py.
+      RAG_ADMIN_KEY: ${RAG_ADMIN_KEY:-}
+      # Which company's export this deployment accepts. Unset accepts any,
+      # which is right for one tenant and wrong the moment a second company's
+      # export can reach this port.
+      RAG_LEARNER_TENANT: ${RAG_LEARNER_TENANT:-}
+      # How far the catalogue may shrink in one upload before the swap is
+      # refused. The guard is for the export that half-succeeded: valid JSON,
+      # nothing malformed, most of the courses missing.
+      RAG_LEARNER_MIN_RATIO: ${RAG_LEARNER_MIN_RATIO:-0.5}
+      # How many previous catalogues stay on disk to roll back to.
+      RAG_LEARNER_KEEP: ${RAG_LEARNER_KEEP:-5}
       RAG_TIMEOUT: ${RAG_TIMEOUT:-90}
       RAG_CONTEXT_CHUNKS: ${RAG_CONTEXT_CHUNKS:-4}
     volumes:
       # Read-only. The service never writes to the index, and mounting it that
       # way means a bug cannot quietly change what the answers are built from.
       - ${RAG_INDEX_DIR:-./index}:/index:ro
+      # Writable, and the only writable path in the container. The customer
+      # replaces the course catalogue themselves; the read-only mount above
+      # is what keeps that from being a way to reach the developer corpus.
+      #
+      # Uploads never overwrite what is being served — each one writes a new
+      # generation here and moves a pointer file — so this directory holds a
+      # few catalogues at a time. About a megabyte each, RAG_LEARNER_KEEP of
+      # them.
+      - ${RAG_CATALOGUE_DIR:-./catalogue}:/catalogue
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -100,14 +136,19 @@ services:
   # exports are not interchangeable: ingest/learner.py refuses anything whose
   # audience is not "learner", and refuses an export that has started carrying
   # enrolment or profile records.
+  #
+  # Since POST /learner/index exists this is the seeding path and the fallback,
+  # not the routine one — the customer replaces the catalogue themselves. It
+  # writes the plain configured path with no pointer beside it, which the
+  # service serves when nothing has been uploaded yet.
   build-learner-index:
     build:
       context: .
       dockerfile: Dockerfile
     profiles: ["tools"]
     volumes:
-      - ${RAG_INDEX_DIR:-./index}:/index
+      - ${RAG_CATALOGUE_DIR:-./catalogue}:/catalogue
       - ${RAG_LEARNER_EXPORT:-./learner-export.json}:/export.json:ro
     command: ["python", "-m", "ingest.learner", "/export.json",
-              "--index", "/index/learner-index.sqlite",
-              "--report", "/index/learner-build-report.json"]
+              "--index", "/catalogue/learner-index.sqlite",
+              "--report", "/catalogue/learner-build-report.json"]

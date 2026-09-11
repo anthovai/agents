@@ -22,13 +22,17 @@ does not are the times that matter:
   answer against the schema rather than against their memory of it.
 """
 
+import hashlib
+import json
 import os
+import threading
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
 
-from . import (agent, auth, config, guard, learner_prompts, learner_scope,
-               llm, memory, prompts, scope, store as store_mod)
+from . import (agent, auth, config, guard, indexing, learner_prompts,
+               learner_scope, llm, memory, prompts, scope, store as store_mod)
 
 app = FastAPI(title="Indorama LMS system assistant", version="1.0.0")
 
@@ -42,6 +46,8 @@ _chats: memory.Store | None = None
 # Thai has no word boundaries to build one from.
 _learner: store_mod.Store | None = None
 _learner_corpus: str = ""
+_learner_path: str = ""
+_learner_lock = threading.Lock()
 
 
 def _open_learner() -> store_mod.Store | None:
@@ -51,16 +57,29 @@ def _open_learner() -> store_mod.Store | None:
     questions should say the learner endpoints are not configured, not answer
     every catalogue question with "nothing matched" and leave somebody
     wondering which of the two it meant.
+
+    Which file that is comes from :func:`app.indexing.active_path` and is
+    compared on every call, because an upload replaces the catalogue by
+    pointing at a different generation. Holding the first one opened forever
+    was the earlier behaviour and it meant a customer who uploaded a new
+    export saw no change until somebody restarted the container — the failure
+    is silent, and it looks exactly like an upload that did not work.
     """
-    global _learner, _learner_corpus
+    global _learner, _learner_corpus, _learner_path
     if not config.LEARNER_INDEX_PATH:
         return None
-    if _learner is None:
-        if not os.path.exists(config.LEARNER_INDEX_PATH):
-            return None
-        _learner = store_mod.Store(config.LEARNER_INDEX_PATH)
-        _learner_corpus = learner_scope.corpus_text(_learner)
-    return _learner
+    path = indexing.active_path()
+    if not path or not os.path.exists(path):
+        return None
+    with _learner_lock:
+        if _learner is None or _learner_path != path:
+            store = store_mod.Store(path)
+            # Built before either global is reassigned: a question arriving
+            # mid-swap should see the old index with its own corpus, not the
+            # new index with the old one's scope gate.
+            corpus = learner_scope.corpus_text(store)
+            _learner, _learner_corpus, _learner_path = store, corpus, path
+        return _learner
 
 
 def _memory() -> memory.Store:
@@ -432,6 +451,112 @@ def learner_ask(body: dict) -> JSONResponse | dict:
         "lists": [{"ref": h["ref"], "title": h["title"], "text": h["text"],
                    "kind": h["kind"]} for h in hits],
     }
+
+
+# --------------------------------------------------------------------------
+# Replacing the catalogue
+# --------------------------------------------------------------------------
+# Behind a different key from everything above. See app/auth.require_admin_key:
+# the keys that ask questions are held by systems that should not be able to
+# replace what the answers are made of.
+
+
+async def _body_within_limit(request: Request) -> bytes:
+    """Read the request body, refusing an oversized one as it arrives.
+
+    Counted while streaming rather than measured afterwards, so a body past
+    the ceiling is refused without first being held in memory — and without
+    trusting Content-Length, which the sender chooses.
+
+    :raises indexing.Refused: 413 once the ceiling is passed
+    """
+    limit = config.LEARNER_MAX_UPLOAD
+    total, parts = 0, []
+    async for part in request.stream():
+        total += len(part)
+        if total > limit:
+            raise indexing.Refused(
+                "too_large",
+                f"the export is larger than the {limit} byte ceiling "
+                f"(RAG_LEARNER_MAX_UPLOAD)", status=413)
+        parts.append(part)
+    return b"".join(parts)
+
+
+@app.get("/learner/index", response_model=None,
+         dependencies=[Depends(auth.require_admin_key)])
+def learner_index_status() -> dict:
+    """What catalogue is in service, and what is on disk behind it."""
+    return {"ok": True, **indexing.status()}
+
+
+@app.post("/learner/index", response_model=None,
+          dependencies=[Depends(auth.require_admin_key)])
+async def learner_index_install(request: Request,
+                                force: bool = False) -> JSONResponse | dict:
+    """Install a new learner catalogue from an uploaded export.
+
+    The body is the export document itself as JSON — the same file
+    ``python -m ingest.learner`` takes. Nothing is overwritten: the build
+    writes a new generation and the swap is a pointer move, so a failure
+    anywhere in here leaves the catalogue that is already answering
+    questions exactly where it was.
+
+    ``?force=true`` overrides the size floor and nothing else. The checks it
+    does not override are the ones no operator should be able to wave
+    through from a query string: schema, audience, tenant, and the sections
+    a learner index must never contain.
+    """
+    try:
+        raw = await _body_within_limit(request)
+    except indexing.Refused as refused:
+        return _failed(refused.code, refused.detail, refused.status)
+
+    if not raw.strip():
+        return _failed("empty_body",
+                       "no export was sent; POST the knowledge JSON as the "
+                       "request body", 422)
+
+    try:
+        document = json.loads(raw.decode("utf-8"))
+    except UnicodeDecodeError as problem:
+        return _failed("not_utf8", f"the body is not UTF-8: {problem}", 422)
+    except ValueError as problem:
+        return _failed("not_json", f"the body is not valid JSON: {problem}", 422)
+
+    # The digest is of the bytes as they arrived, not of anything re-encoded
+    # here, so it can be compared against the file the customer still has.
+    digest = hashlib.sha256(raw).hexdigest()
+    name = os.path.basename(
+        request.headers.get("x-export-filename", "").strip()) or "upload.json"
+
+    try:
+        # Off the event loop: the build is SQLite and CPU, and holding the
+        # loop for it would stall every question in flight.
+        result = await run_in_threadpool(
+            indexing.install, document,
+            source_name=name, source_sha256=digest, force=force)
+    except indexing.Refused as refused:
+        return _failed(refused.code, refused.detail, refused.status)
+
+    return {"ok": True, **result}
+
+
+@app.post("/learner/index/rollback", response_model=None,
+          dependencies=[Depends(auth.require_admin_key)])
+def learner_index_rollback(body: dict | None = None) -> JSONResponse | dict:
+    """Point the service back at an earlier catalogue.
+
+    ``{"to": "<generation filename>"}`` names one, and an empty body takes
+    the one before the active generation. Here because an export can pass
+    every check in this module and still be the wrong export — and when that
+    happens the useful answer is one request, not asking the customer to
+    find last week's file.
+    """
+    try:
+        return {"ok": True, **indexing.rollback((body or {}).get("to"))}
+    except indexing.Refused as refused:
+        return _failed(refused.code, refused.detail, refused.status)
 
 
 # --------------------------------------------------------------------------

@@ -289,7 +289,22 @@ def rules_chunk(document: dict) -> dict:
 def build(source_path: str, index_path: str, report_path: str) -> dict:
     with open(source_path, encoding="utf-8") as handle:
         document = json.load(handle)
+    return build_document(document, index_path, report_path,
+                          source_name=os.path.basename(source_path),
+                          source_sha256=_digest(source_path))
 
+
+def build_document(document: dict, index_path: str,
+                   report_path: str | None = None, *,
+                   source_name: str = "", source_sha256: str = "") -> dict:
+    """Build an index from an export already in memory.
+
+    Split out from :func:`build` so that an export arriving over HTTP is
+    indexed by this code and not by a second copy of it. The upload path has
+    no file to read and no path to name, so both travel as arguments —
+    everything else about the build, including which checks refuse it, is the
+    same code the command line runs.
+    """
     check_nothing_sensitive(document)
     if document.get("audience") != "learner":
         raise ExportProblem(
@@ -322,8 +337,8 @@ def build(source_path: str, index_path: str, report_path: str) -> dict:
         kinds[chunk["kind"]] = kinds.get(chunk["kind"], 0) + 1
 
     report = {
-        "source_file": os.path.basename(source_path),
-        "source_sha256": _digest(source_path),
+        "source_file": source_name,
+        "source_sha256": source_sha256,
         "schema_version": document.get("schema_version"),
         "document_type": document.get("document_type"),
         "audience": document.get("audience"),
@@ -342,8 +357,9 @@ def build(source_path: str, index_path: str, report_path: str) -> dict:
         store.set_meta(key, json.dumps(value, ensure_ascii=False))
     store.close()
 
-    with open(report_path, "w", encoding="utf-8") as handle:
-        json.dump(report, handle, ensure_ascii=False, indent=2)
+    if report_path:
+        with open(report_path, "w", encoding="utf-8") as handle:
+            json.dump(report, handle, ensure_ascii=False, indent=2)
     return report
 
 

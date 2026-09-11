@@ -260,6 +260,128 @@ curl -X POST https://HOST/agent/learner/ask   -H 'X-Agent-Key: <คีย์ข�
 
 ---
 
+## อัปเดตคลังหลักสูตรเอง — `/learner/index`
+
+คลังหลักสูตรคือ **ผลของการ build จากไฟล์ export หนึ่งชุด** ไม่ใช่ข้อมูลสด
+หลักสูตรที่เพิ่มใน LMS วันนี้จะยังไม่มีตัวตนสำหรับผู้ช่วย จนกว่าจะมีการอัปไฟล์ใหม่เข้ามา
+
+เดิมการ build ทำได้จาก command line ฝั่งเราเท่านั้น ซึ่งแปลว่าความสดของคำตอบเท่ากับคิวงานของเรา
+— ตอน deploy ครั้งแรก คลังที่ตอบผู้เรียนอยู่ตามหลังเว็บจริงอยู่ 6 วัน
+endpoint ชุดนี้มีไว้ให้ฝั่งคุณอัปเองได้ตลอดเวลา
+
+### กุญแจคนละดอกกับที่ใช้ถาม
+
+ใช้ header `X-Admin-Key` **ไม่ใช่** `X-Agent-Key`
+
+เจตนาคือแยกอำนาจ: `X-Agent-Key` อยู่กับระบบที่ถามคำถาม (รวมถึง backend ของ LMS)
+ถ้ากุญแจดอกเดียวกันเปลี่ยนคลังได้ด้วย ทุกที่ที่เก็บกุญแจนั้นก็กลายเป็นที่ที่คลังถูกเขียนทับได้
+
+ถ้าไม่ได้ตั้ง `RAG_ADMIN_KEY` ไว้ endpoint นี้จะ **ปิด** (`403 admin_disabled`)
+ไม่ใช่เปิดให้ทุกคน — ต่างจาก `RAG_API_KEY` ที่เว้นว่างแล้วหมายถึง "ไม่ตรวจ"
+
+### `POST /learner/index` — ติดตั้งคลังชุดใหม่
+
+body คือ **ตัวไฟล์ export ตรงๆ** (JSON) ตัวเดียวกับที่ `python -m ingest.learner` รับ
+
+```bash
+curl -s -X POST http://localhost:9200/learner/index \
+  -H "X-Admin-Key: $RAG_ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -H "X-Export-Filename: lms-agent-knowledge-company-1.json" \
+  --data-binary @lms-agent-knowledge-company-1.json
+```
+
+`X-Export-Filename` ใส่หรือไม่ใส่ก็ได้ — มีไว้บันทึกว่าไฟล์ไหนถูกติดตั้ง
+
+ตอบกลับ:
+
+```json
+{
+  "ok": true,
+  "installed": "learner-index-20260910T041233482910Z.sqlite",
+  "build": {"courses": 92, "chunks_total": 112, "source_sha256": "...", "...": "..."},
+  "replaced": {"source_file": "...", "courses": 89, "export_generated_at": "..."},
+  "size_check": {"courses_now": 89, "courses_incoming": 92, "floor_ratio": 0.5}
+}
+```
+
+**มีผลทันที ไม่ต้อง restart** คำถามถัดไปที่เข้ามาใช้คลังใหม่เลย
+
+### ของเดิมไม่เคยถูกเขียนทับ
+
+การอัปแต่ละครั้งสร้างไฟล์ใหม่หนึ่งชุด (generation) แล้วย้าย pointer ไปชี้ตัวใหม่
+ผลที่ตามมามีสามข้อ และทั้งสามคือเหตุผลที่ทำแบบนี้:
+
+- **build พังแล้วของเดิมยังตอบอยู่** ไม่มีช่วงเวลาที่ไฟล์มีอยู่แต่เขียนไม่เสร็จ
+- **คำถามที่กำลังตอบค้างอยู่ไม่สะดุด** connection ที่เปิดคลังเก่าไว้อ่านของเก่าต่อจนจบ
+- **ย้อนกลับได้ด้วยคำสั่งเดียว** เพราะคลังก่อนหน้ายังอยู่บนดิสก์
+
+เก็บย้อนหลัง `RAG_LEARNER_KEEP` ชุด (ค่าตั้งต้น 5) ชุดละประมาณ 1 MB
+
+### ด่านที่ปฏิเสธไฟล์ ก่อนจะ build อะไรทั้งสิ้น
+
+| ตรวจอะไร | ปฏิเสธเมื่อ |
+|---|---|
+| `schema_version` | ไม่อยู่ใน `RAG_LEARNER_SCHEMAS` — export ใหม่กว่าโค้ดถูกปฏิเสธ ไม่ใช่อ่านเท่าที่อ่านได้ |
+| `document_type` | ไม่ใช่ `learner_lms_knowledge` |
+| `audience` | ไม่ใช่ `learner` — export ฝั่ง developer ไปคนละ index โดยตั้งใจ |
+| ข้อมูลอ่อนไหว | มี `users` `enrollments` `quiz_answers` `face_data` ฯลฯ ปนมา |
+| `tenant.company_id` | ไม่ตรงกับ `RAG_LEARNER_TENANT` (ถ้าตั้งไว้) |
+| จำนวนหลักสูตร | หดลงต่ำกว่า `RAG_LEARNER_MIN_RATIO` ของของเดิม |
+
+**ด่านสุดท้ายคือด่านที่สำคัญที่สุด และเป็นด่านเดียวที่ข้ามได้**
+
+export ที่ query ฝั่ง LMS timeout กลางคัน จะได้ JSON ที่ถูกต้องทุกประการ
+schema ถูก audience ถูก ไม่มีอะไรผิดรูปเลย — มีแค่หลักสูตร 11 จาก 89
+ไม่มีการตรวจเชิงโครงสร้างใดจับได้ จับได้ด้วยการสังเกตว่าคลังเพิ่งหายไปเกินครึ่งเท่านั้น
+
+```json
+{"ok": false, "code": "catalogue_shrank",
+ "detail": "the export has 11 courses and the catalogue in service has 89..."}
+```
+
+ถ้าคลังหดลงจริงๆ (เช่นปิดหลักสูตรเก่าทิ้งจำนวนมาก) ส่ง `?force=true`
+
+```bash
+curl -X POST "http://localhost:9200/learner/index?force=true" ...
+```
+
+`force` **ข้ามได้แค่ด่านขนาดเท่านั้น** ด่าน schema / audience / tenant / ข้อมูลอ่อนไหว
+ข้ามไม่ได้ด้วย query string เพราะไม่ควรมีใครข้ามได้จากตรงนั้น
+
+### `POST /learner/index/rollback` — ย้อนกลับ
+
+สำหรับไฟล์ที่ผ่านทุกด่านแล้วแต่ยังผิดอยู่ดี ซึ่งเป็นเรื่องที่เกิดขึ้นได้
+
+```bash
+# กลับไปชุดก่อนหน้า
+curl -X POST http://localhost:9200/learner/index/rollback \
+  -H "X-Admin-Key: $RAG_ADMIN_KEY" -H "Content-Type: application/json" -d '{}'
+
+# หรือระบุชุดที่ต้องการ
+... -d '{"to": "learner-index-20260904T021354000000Z.sqlite"}'
+```
+
+### `GET /learner/index` — ดูว่าตอนนี้ใช้ชุดไหน
+
+```bash
+curl -s http://localhost:9200/learner/index -H "X-Admin-Key: $RAG_ADMIN_KEY"
+```
+
+บอกคลังที่ใช้อยู่ รายการ generation บนดิสก์ และกติกาที่ deployment นี้บังคับ
+(`schema_versions`, `tenant`, `min_ratio`, `max_upload_bytes`, `keep_generations`)
+
+### ข้อควรรู้ตอนต่อระบบ
+
+- ขนาดไฟล์สูงสุด `RAG_LEARNER_MAX_UPLOAD` (ค่าตั้งต้น 64 MB) นับระหว่างรับ เกินแล้วได้ `413`
+- อัปพร้อมกันหลาย request ได้ แต่ทำทีละชุดตามลำดับที่มาถึง
+- **ห้ามให้ browser ถือ `X-Admin-Key`** ด้วยเหตุผลเดียวกับ `X-Agent-Key`
+  ถ้าจะทำหน้าให้ admin กดอัปเอง ให้ backend ฝั่งคุณเป็นตัวยิงมา
+- endpoint ชุดนี้แตะเฉพาะคลังหลักสูตรฝั่งผู้เรียน **ไม่แตะ index ฝั่ง developer**
+  ซึ่ง mount แบบ read-only และไม่มี route ใดเขียนถึงได้
+
+---
+
 ## รหัสข้อผิดพลาด
 
 ทุกความผิดพลาดคือ `{"ok": false, "code": "...", "detail": "..."}`
@@ -282,6 +404,28 @@ curl -X POST https://HOST/agent/learner/ask   -H 'X-Agent-Key: <คีย์ข�
 
 `off_topic`, `no_material`, `ungrounded_answer` **ไม่ใช่บั๊ก** — เป็นการทำงานตามที่ออกแบบ
 ระบบฝั่งคุณควรแสดงข้อความให้ผู้ใช้เข้าใจ ไม่ใช่แสดงว่า "ระบบขัดข้อง"
+
+### เฉพาะ `/learner/index`
+
+| code | สถานะ | หมายถึง | ควรทำอะไร |
+|---|---|---|---|
+| `admin_disabled` | 403 | deployment นี้ไม่ได้ตั้ง `RAG_ADMIN_KEY` | ตั้งค่าแล้ว restart — อัปจาก command line ไปก่อนได้ |
+| `invalid_admin_key` | 401 | `X-Admin-Key` ผิดหรือไม่ได้ส่ง | ตรวจว่าไม่ได้ส่ง `X-Agent-Key` มาแทน |
+| `unsupported_schema` | 422 | export ใหม่กว่าที่ build นี้อ่านได้ | แจ้งเรา — ต้องอัปเดตตัว service ก่อน |
+| `wrong_document` / `wrong_audience` | 422 | ส่งไฟล์ผิดชนิด | ตรวจว่าไม่ได้ส่ง export ฝั่ง developer มา |
+| `sensitive_data` | 422 | export เริ่มมีข้อมูลส่วนบุคคลปนมา | **หยุดแล้วแจ้งเรา** — ตัว exporter เปลี่ยนพฤติกรรม |
+| `wrong_tenant` | 409 | export เป็นของอีกบริษัท | ตรวจ `company_id` ที่ใช้ตอน export |
+| `catalogue_shrank` | 409 | หลักสูตรหายเกินเพดาน | ตรวจว่า export ครบไหม ถ้าครบจริงส่ง `?force=true` |
+| `empty_catalogue` | 409 | ไม่มีหลักสูตรเลยสักรายการ | เกือบทุกครั้งคือ export ไม่สำเร็จ |
+| `no_courses` / `not_an_object` | 422 | รูปร่างไฟล์ไม่ใช่ export | บั๊กฝั่งผู้เรียก |
+| `not_json` / `not_utf8` / `empty_body` | 422 | body ไม่ใช่ JSON UTF-8 | ส่งไฟล์ด้วย `--data-binary` ไม่ใช่ `-d` |
+| `too_large` | 413 | ไฟล์เกิน `RAG_LEARNER_MAX_UPLOAD` | ขยายเพดาน หรือตรวจว่าส่งไฟล์ถูกตัว |
+| `build_failed` | 500 | ไฟล์อ่านได้แต่ index ไม่สำเร็จ | คลังเดิมยังตอบอยู่ — แจ้งเราพร้อม `detail` |
+| `nothing_earlier` / `no_generations` | 409 | ไม่มีชุดเก่าให้ย้อนกลับ | — |
+| `unknown_generation` | 404 | ไม่มีชุดที่ระบุใน `to` | เรียก `GET /learner/index` ดูรายการที่มี |
+
+ทุกกรณีที่ปฏิเสธ **คลังเดิมยังทำงานอยู่เหมือนเดิม** ไม่มีกรณีไหนที่การอัปล้มเหลว
+แล้วทำให้ผู้ช่วยตอบไม่ได้
 
 ---
 
