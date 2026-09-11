@@ -11,12 +11,6 @@ Runbook สำหรับปล่อย `POST /agent/learner/index` ขึ้�
 
 ## 0. ก่อนเริ่ม — เตรียมสองอย่าง
 
-**กุญแจสำหรับลูกค้า** สร้างใหม่ อย่าใช้ซ้ำกับ `RAG_API_KEY`
-
-```bash
-openssl rand -hex 32
-```
-
 **ตัดสินใจเรื่อง URL** ตอนนี้ระบบอยู่ที่ `152.42.177.130.sslip.io` ซึ่งเป็นที่อยู่ชั่วคราว
 เอกสารที่ส่งให้ลูกค้าจะถูกส่งต่อภายในองค์กรเขาและแก้ทีหลังยาก
 **ถ้าจะย้ายไปโดเมนจริง ควรย้ายก่อนส่งมอบ** ไม่ใช่หลัง
@@ -42,51 +36,81 @@ git pull
 
 ---
 
-## 3. ย้ายคลังหลักสูตรไปโฟลเดอร์ที่เขียนได้
+## 3. ตั้งค่า .env และ build — ยังไม่ดับอะไร
 
-ต้องทำตอนสแตกดับ ไม่งั้นไฟล์ถูกเปิดค้างอยู่
+ทำก่อนดับสแตก เพราะ build ใช้เวลาหลายนาทีและไม่ต้องให้ผู้ช่วยดับระหว่างนั้น
+(รันจริง 11 ก.ย. แล้วช่วงดับเหลือ 9 วินาที)
 
 ```bash
 cd deploy/digitalocean
+cp -n .env .env.before-catalogue-upload
+```
+
+สร้างกุญแจแล้วเขียนลง `.env` โดยไม่ให้ค่าโผล่บนหน้าจอ:
+
+```bash
+printf '
+RAG_ADMIN_KEY=%s
+' "$(openssl rand -hex 32)" >> .env
+printf 'RAG_LEARNER_TENANT=1
+' >> .env
+```
+
+`RAG_LEARNER_TENANT` **ต้องใส่** ก่อนส่งกุญแจให้ใคร ไม่งั้น export
+ของบริษัทอื่นจะติดตั้งทับได้เงียบๆ อ่านกุญแจตอนจะส่งอีเมลด้วย:
+
+```bash
+grep '^RAG_ADMIN_KEY=' .env
+```
+
+แล้ว build:
+
+```bash
+docker compose build agent
+```
+
+---
+
+## 4. ดับ ย้ายไฟล์ เปิด — ช่วงที่ผู้ช่วยดับ
+
+ย้ายตอนสแตกดับ ไม่งั้นไฟล์ถูกเปิดค้างอยู่
+
+```bash
 docker compose down
 mkdir -p catalogue
 mv index/learner-index.sqlite       catalogue/ 2>/dev/null || true
 mv index/learner-build-report.json  catalogue/ 2>/dev/null || true
 ls -la catalogue/
+docker compose up -d
 ```
 
 ถ้า `catalogue/learner-index.sqlite` ไม่ขึ้นมา แปลว่า droplet นี้ยังไม่เคยมีคลังหลักสูตร
-ให้ seed ก่อนตามข้อ 6
+ให้ seed ตามข้อ 6
 
 ---
 
-## 4. ตั้งค่า .env
+## 5. ต่อ proxy กลับ — ข้ามไม่ได้
+
+**`docker compose down` ทำให้ container หลุดจาก network ของ Caddy**
+สแตกนี้เผยแพร่ผ่าน proxy ที่อยู่คนละ compose stack (`work-plane_default`)
+ซึ่งถูกต่อเข้ามาทีหลังด้วย `attach-to-proxy.sh` พอ `down` ลบ network ของตัวเอง
+container ที่ `up` ขึ้นมาใหม่จะเกาะแค่ network ตัวเอง
+
+อาการคือ **`localhost:18082` ตอบ 200 แต่ URL สาธารณะเงียบสนิท** ซึ่งหลอกมาก
+เพราะ `docker compose ps` บอกว่า healthy ทั้งคู่
+
+เจอจริงตอน deploy 11 ก.ย. ทำให้ URL ที่ลูกค้าเรียกดับไปสองสามนาที
 
 ```bash
-nano .env
+sh attach-to-proxy.sh
 ```
 
-เพิ่มสองบรรทัด — `RAG_LEARNER_TENANT` **ต้องใส่** ก่อนส่งกุญแจให้ใคร
-ไม่งั้น export ของบริษัทอื่นจะติดตั้งทับได้เงียบๆ
-
-```
-RAG_ADMIN_KEY=<ค่าที่ได้จาก openssl ข้อ 0>
-RAG_LEARNER_TENANT=1
-```
+สคริปต์นี้รันซ้ำได้ ไม่แตะ site อื่นอีกสี่สิบกว่าตัว และ `caddy reload`
+ไม่ใช่ restart
 
 ---
 
-## 5. Build แล้วเปิดสแตก
-
-```bash
-docker compose build agent
-docker compose up -d
-docker compose ps
-```
-
----
-
-## 6. Seed คลัง (เฉพาะกรณีข้อ 3 ไม่มีไฟล์)
+## 6. Seed คลัง (เฉพาะกรณีข้อ 4 ไม่มีไฟล์)
 
 ```bash
 docker compose run --rm \
@@ -100,7 +124,7 @@ docker compose restart agent
 
 ---
 
-## 7. ตรวจก่อนส่งมอบ — ทั้ง 6 ข้อต้องผ่าน
+## 7. ตรวจก่อนส่งมอบ — ทั้ง 7 ข้อต้องผ่าน
 
 ```bash
 export H=https://152.42.177.130.sslip.io/agent
@@ -147,7 +171,26 @@ curl -s -X POST $H/learner/index -H "X-Admin-Key: $K" \
 ```
 คาดหวัง `"ok": true` และ `build.courses` ตรงกับจำนวนหลักสูตรจริงในระบบลูกค้า
 
-**6) มีชุดให้ย้อนกลับ**
+**6) สิทธิ์เขียนไฟล์ถูกต้อง — ข้อที่พิสูจน์ว่าฟีเจอร์นี้ปลอดภัย**
+
+```bash
+CID=$(docker compose ps -q agent)
+docker exec $CID sh -c 'touch /catalogue/.w && echo "catalogue: เขียนได้ (ถูก)" && rm -f /catalogue/.w'
+docker exec $CID sh -c 'touch /index/.w 2>/dev/null && echo "index: เขียนได้ (ผิด!)" || echo "index: เขียนไม่ได้ (ถูก)"'
+```
+
+`/catalogue` ต้องเขียนได้และ `/index` ต้องเขียนไม่ได้ ถ้า `/index` เขียนได้แปลว่า
+mount ผิดและการอัปโหลดเอื้อมถึงคลังฐานข้อมูลของลูกค้าได้ **หยุดทันที**
+
+**7) ผู้ช่วยยังตอบคำถามผู้เรียนได้จริง**
+
+```bash
+curl -s --max-time 60 -X POST $H/learner/ask -H "X-Agent-Key: $RAG_API_KEY"   -H "Content-Type: application/json" -d '{"question":"มีหลักสูตรอะไรบ้าง"}'
+```
+
+ข้อนี้เป็นข้อเดียวที่เรียกโมเดลจริง จึงเป็นข้อเดียวที่บอกว่าทั้งเส้นทางใช้ได้
+
+**8) มีชุดให้ย้อนกลับ**
 
 ```bash
 curl -s $H/learner/index -H "X-Admin-Key: $K" \
