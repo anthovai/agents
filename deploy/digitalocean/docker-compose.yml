@@ -85,12 +85,33 @@ services:
       RAG_LLM_MODEL: ${RAG_LLM_MODEL:-gpt-5-mini}
       RAG_LLM_API_KEY: ${RAG_LLM_API_KEY:?set RAG_LLM_API_KEY in deploy/digitalocean/.env}
       RAG_INDEX_PATH: /index/index.sqlite
-      # The learner catalogue, which is a second index in the same mounted
-      # directory rather than more rows in the first one — learners must never
-      # be shown the controller and table names the first index is made of.
-      # Unset, /learner/* reports that it is not configured and the developer
-      # endpoints carry on unaffected.
-      RAG_LEARNER_INDEX_PATH: ${RAG_LEARNER_INDEX_PATH:-/index/learner-index.sqlite}
+      # The learner catalogue, which is a second index rather than more rows
+      # in the first one — learners must never be shown the controller and
+      # table names the first index is made of. Unset, /learner/* reports that
+      # it is not configured and the developer endpoints carry on unaffected.
+      #
+      # In its own writable directory, not under /index. That one is read-only
+      # on purpose and stays that way; this one the customer replaces
+      # themselves through POST /agent/learner/index.
+      #
+      # Upgrading a droplet that had it under ./index: move the file once,
+      # while the stack is down.
+      #     docker compose down
+      #     mkdir -p catalogue && mv index/learner-index.sqlite catalogue/
+      RAG_LEARNER_INDEX_PATH: ${RAG_LEARNER_INDEX_PATH:-/catalogue/learner-index.sqlite}
+      # What lets the customer replace the catalogue, as X-Admin-Key.
+      # Deliberately not one of RAG_API_KEY: those are held by systems that
+      # ask questions, and the LMS back end is one of them. Unset disables the
+      # upload endpoints rather than opening them.
+      RAG_ADMIN_KEY: ${RAG_ADMIN_KEY:-}
+      # Which company's export this droplet accepts. Set it: an export for
+      # the wrong tenant installs silently and answers one company's learners
+      # from another's catalogue.
+      RAG_LEARNER_TENANT: ${RAG_LEARNER_TENANT:-}
+      # How far the catalogue may shrink in one upload before the swap is
+      # refused, and how many earlier ones stay on disk to roll back to.
+      RAG_LEARNER_MIN_RATIO: ${RAG_LEARNER_MIN_RATIO:-0.5}
+      RAG_LEARNER_KEEP: ${RAG_LEARNER_KEEP:-5}
       RAG_CHAT_DIR: /chats
       RAG_AGENT_TIMEOUT: ${RAG_AGENT_TIMEOUT:-300}
     volumes:
@@ -99,6 +120,11 @@ services:
       # service never writes to it, and mounting it this way means a bug
       # cannot quietly change what the answers are built from.
       - ./index:/index:ro
+      # The course catalogue, writable, because the customer replaces it
+      # themselves. The read-only mount above is what keeps that from being a
+      # way to reach the developer corpus — an upload can only ever write
+      # here. Holds RAG_LEARNER_KEEP catalogues at about a megabyte each.
+      - ./catalogue:/catalogue
       # Conversations are the users'. A named volume rather than a bind mount
       # so that `docker compose down -v` is the only thing that can remove
       # them, and so a backup has one thing to name.
