@@ -28,6 +28,59 @@ INDEX_PATH = os.environ.get("RAG_INDEX_PATH", "index.sqlite")
 LEARNER_INDEX_PATH = os.environ.get("RAG_LEARNER_INDEX_PATH", "").strip()
 
 # --------------------------------------------------------------------------
+# Replacing the learner catalogue without us
+# --------------------------------------------------------------------------
+# The catalogue is a build artefact of one export, so a course added to the LMS
+# on Tuesday is invisible here until somebody rebuilds. When that somebody is
+# us, the assistant is stale for as long as our queue is — measured on the
+# first deployment, the index answering live questions was six days behind the
+# site it describes.
+#
+# The key that may replace it is deliberately not one of API_KEYS above. Those
+# are held by callers who ask questions, and one of them is the LMS back end;
+# an upload replaces the whole catalogue for everybody, which is not a power
+# that should arrive with the ability to ask what courses exist. Unset means
+# the endpoint refuses rather than falls back to the read keys — a deployment
+# that never configured this cannot have it used by accident.
+ADMIN_KEY = os.environ.get("RAG_ADMIN_KEY", "").strip()
+
+# Which export schemas this builder knows how to read. A newer export than the
+# code is a refusal, not a best effort: the failure of guessing is a catalogue
+# that indexed half the fields and looks fine until somebody asks about the
+# other half.
+LEARNER_SCHEMAS = {
+    v.strip() for v in
+    os.environ.get("RAG_LEARNER_SCHEMAS", "1.0.0").split(",") if v.strip()
+}
+
+# Which tenant's export this deployment will accept, as company_id. Unset
+# accepts whatever arrives, which is right for a single-tenant install and
+# wrong the moment a second company's export can reach the same port — the
+# failure there is silent and total: company 2's catalogue answering company
+# 1's learners, with nothing in the reply to say so.
+LEARNER_TENANT = os.environ.get("RAG_LEARNER_TENANT", "").strip()
+
+# How far the catalogue may shrink in one upload before the swap is refused.
+#
+# The guard exists for the export that half-succeeded: a query that timed out
+# on the LMS side produces valid JSON with eleven courses in it, and nothing
+# about that file is malformed. Without a floor it installs cleanly and the
+# other seventy-eight courses stop existing as far as any learner can tell.
+# 0 disables the check; ``force`` on the request overrides it once.
+LEARNER_MIN_RATIO = float(os.environ.get("RAG_LEARNER_MIN_RATIO", 0.5))
+
+# How many previous catalogues stay on disk. They cost about a megabyte each
+# and they are the whole of the rollback story — an upload that is valid,
+# passes the floor, and is still wrong is a thing that happens, and the answer
+# to it should not be "send us the old export again".
+LEARNER_KEEP = int(os.environ.get("RAG_LEARNER_KEEP", 5))
+
+# Largest export this endpoint will read, in bytes. Streamed and counted as it
+# arrives rather than measured afterwards, so an oversized body is refused
+# without being held in memory first.
+LEARNER_MAX_UPLOAD = int(os.environ.get("RAG_LEARNER_MAX_UPLOAD", 64 * 1024 ** 2))
+
+# --------------------------------------------------------------------------
 # Access control
 # --------------------------------------------------------------------------
 # The keys callers send as X-Agent-Key. Empty disables the check, which is

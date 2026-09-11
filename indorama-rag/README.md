@@ -38,9 +38,55 @@ docker compose up -d rag
 |---|---|
 | `RAG_LLM_BASE_URL` | `http://host.docker.internal:11434/v1` (Ollama บนเครื่อง host) |
 | `RAG_LLM_MODEL` | `qwen2.5:7b-instruct` — วัดแล้ว ดู [reports/MODEL-COMPARISON.md](reports/MODEL-COMPARISON.md) |
-| `RAG_INDEX_DIR` | `./index` |
+| `RAG_INDEX_DIR` | `./index` (read-only) |
+| `RAG_CATALOGUE_DIR` | `./catalogue` (เขียนได้ — คลังหลักสูตรฝั่งผู้เรียน) |
 | `RAG_PORT` | `9200` |
 | `RAG_CONTEXT_CHUNKS` | `4` |
+
+## คลังหลักสูตรฝั่งผู้เรียน — ลูกค้าอัปเดตเองได้
+
+คลังหลักสูตรเป็น build artefact ของไฟล์ export หนึ่งชุดเหมือนดัชนีฝั่ง developer
+ต่างกันตรงที่มันเปลี่ยนบ่อย และคนที่รู้ว่ามันควรเปลี่ยนเมื่อไหร่คือลูกค้า ไม่ใช่เรา
+ตอน deploy ครั้งแรกคลังที่ตอบผู้เรียนอยู่ตามหลังเว็บจริง 6 วัน เพราะการ build
+ทำได้จากเครื่องเราเท่านั้น
+
+**seed ครั้งแรกจาก command line:**
+
+```bash
+RAG_LEARNER_EXPORT=/path/to/lms-agent-knowledge-company-1.json \
+  docker compose run --rm build-learner-index
+```
+
+**หลังจากนั้นลูกค้าอัปเองผ่าน API** — ดู [API.md](API.md#อัปเดตคลังหลักสูตรเอง--learnerindex)
+
+```bash
+curl -X POST http://localhost:9200/learner/index \
+  -H "X-Admin-Key: $RAG_ADMIN_KEY" \
+  --data-binary @lms-agent-knowledge-company-1.json
+```
+
+มีผลทันทีโดยไม่ต้อง restart การอัปแต่ละครั้งเขียนไฟล์ชุดใหม่แล้วย้าย pointer
+ไม่เคยเขียนทับของเดิม — build พังก็ยังตอบด้วยคลังเก่าอยู่ และย้อนกลับได้ด้วย
+`POST /learner/index/rollback`
+
+| ตัวแปร | ค่าตั้งต้น | ทำอะไร |
+|---|---|---|
+| `RAG_ADMIN_KEY` | *(ว่าง)* | กุญแจสำหรับเปลี่ยนคลัง **ว่าง = ปิด endpoint** ไม่ใช่เปิดให้ทุกคน |
+| `RAG_LEARNER_TENANT` | *(ว่าง)* | รับ export ของ `company_id` นี้เท่านั้น ว่าง = รับหมด |
+| `RAG_LEARNER_MIN_RATIO` | `0.5` | คลังหดต่ำกว่านี้เทียบของเดิม = ปฏิเสธ |
+| `RAG_LEARNER_KEEP` | `5` | เก็บคลังเก่าไว้กี่ชุดสำหรับ rollback |
+| `RAG_LEARNER_MAX_UPLOAD` | `64 MB` | ขนาดไฟล์สูงสุด |
+
+`RAG_ADMIN_KEY` **ต้องคนละดอกกับ `RAG_API_KEY`** — ดอกหลังอยู่กับระบบที่ถามคำถาม
+รวมถึง backend ของ LMS ถ้าดอกเดียวกันเปลี่ยนคลังได้ด้วย ทุกที่ที่เก็บมันก็เป็นที่ที่
+คลังถูกเขียนทับได้
+
+**อัปเกรดจาก deployment เดิม** ที่เก็บคลังไว้ใต้ `/index` ให้ย้ายไฟล์ครั้งเดียว
+เพราะ `/index` mount แบบ read-only จึงอัปโหลดไม่ได้:
+
+```bash
+docker compose down && mv ./index/learner-index.sqlite ./catalogue/
+```
 
 ## Agent — คุยต่อเนื่อง เรียกเครื่องมือเอง เก็บประวัติเป็น .md
 

@@ -114,6 +114,33 @@ def require_key(x_agent_key: str | None = Header(default=None)) -> str:
     return label
 
 
+def require_admin_key(x_admin_key: str | None = Header(default=None)) -> str:
+    """Authorise replacing the catalogue. A different key, on purpose.
+
+    Not one of ``API_KEYS`` and not a role attached to one. Those keys are held
+    by systems that ask questions, and the LMS back end is one of them — if the
+    key that fetches an answer can also replace the corpus the answers come
+    from, then every place that key is stored is a place the catalogue can be
+    overwritten from.
+
+    An unconfigured admin key disables the endpoint rather than opening it.
+    ``API_KEYS`` empty means "no check", which is the right default for a
+    laptop; the same default here would mean any unauthenticated caller who
+    can reach the port may replace what every learner is told.
+
+    :return: the label to log this action under
+    :raises HTTPException: 403 when no admin key is set, 401 when it is wrong
+    """
+    if not config.ADMIN_KEY:
+        raise HTTPException(
+            status_code=403,
+            detail="admin_disabled: this deployment has no RAG_ADMIN_KEY, so "
+                   "the catalogue can only be replaced from the command line")
+    if x_admin_key is None or not hmac.compare_digest(x_admin_key, config.ADMIN_KEY):
+        raise HTTPException(status_code=401, detail="invalid_admin_key")
+    return "admin"
+
+
 def require_key_and_allowance(x_agent_key: str | None = Header(default=None)) -> str:
     """Authenticate, then spend one of the caller's tokens.
 
