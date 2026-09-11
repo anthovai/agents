@@ -36,7 +36,7 @@ git push origin master
 
 ```bash
 ssh root@152.42.177.130
-cd /opt/kai-proctor          # หรือที่ที่ repo อยู่บน droplet
+cd /opt/kai                  # ยืนยันแล้วจาก pre-flight 11 ก.ย. 2026
 git pull
 ```
 
