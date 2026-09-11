@@ -104,7 +104,7 @@ docker compose restart agent
 
 ```bash
 export H=https://152.42.177.130.sslip.io/agent
-export K=<RAG_ADMIN_KEY>
+export K='วางค่า RAG_ADMIN_KEY ตรงนี้'
 ```
 
 **1) คลังให้บริการอยู่จริง**
@@ -179,7 +179,8 @@ curl -s $H/learner/index -H "X-Admin-Key: $K" \
 ```bash
 docker compose down
 mv catalogue/learner-index.sqlite index/
-git checkout <commit ก่อนหน้า> -- deploy/digitalocean/docker-compose.yml
+# 7b37125 คือ master ก่อนรีลีสนี้
+git checkout 7b37125 -- deploy/digitalocean/docker-compose.yml
 docker compose up -d
 ```
 

@@ -3,8 +3,13 @@
 เอกสารนี้ส่งให้ทีมของท่าน ใช้เชื่อมต่อและใช้งานได้โดยไม่ต้องเห็นซอร์สของบริการ
 เอกสารเชิงเทคนิคฉบับเต็ม (`API.md`) แนบมาพร้อมกันในอีเมลฉบับเดียวกัน
 
-> **URL ของระบบและกุญแจ `X-Admin-Key` ของท่าน อยู่ในอีเมลแนบ**
-> ในเอกสารนี้เขียนแทนด้วย `<host>` และ `$ADMIN_KEY`
+> **กุญแจ `X-Admin-Key` ของท่านอยู่ในตัวอีเมล ไม่ได้อยู่ในเอกสารนี้**
+> เพราะเอกสารนี้จะถูกส่งต่อภายในองค์กร ส่วนกุญแจไม่ควรถูกส่งต่อ
+>
+> ที่อยู่ของระบบคือ `https://152.42.177.130.sslip.io/agent`
+> เป็น **ที่อยู่ชั่วคราวสำหรับช่วงเริ่มใช้งาน** เมื่อระบบขึ้นใช้จริงเต็มรูปแบบ
+> จะย้ายไปโดเมนถาวรและเราจะแจ้งล่วงหน้า — แนะนำให้เก็บ URL ไว้ใน config
+> ที่เดียว ไม่ต้องกระจายไปหลายที่
 
 ---
 
@@ -70,7 +75,7 @@
 เป็น body ตรงๆ ไฟล์เดิมที่ระบบท่าน generate อยู่แล้ว ไม่ต้องแปลงอะไร
 
 ```bash
-curl -X POST https://<host>/learner/index \
+curl -X POST https://152.42.177.130.sslip.io/agent/learner/index \
   -H "X-Admin-Key: $ADMIN_KEY" \
   -H "Content-Type: application/json" \
   -H "X-Export-Filename: lms-agent-knowledge-company-1.json" \
@@ -93,7 +98,7 @@ curl -X POST https://<host>/learner/index \
 ### ดูสถานะ
 
 ```bash
-curl https://<host>/learner/index -H "X-Admin-Key: $ADMIN_KEY"
+curl https://152.42.177.130.sslip.io/agent/learner/index -H "X-Admin-Key: $ADMIN_KEY"
 ```
 
 บอกว่าตอนนี้ใช้คลังชุดไหน build เมื่อไหร่ มีกี่หลักสูตร และมีชุดเก่าให้ย้อนกลับกี่ชุด
@@ -101,7 +106,7 @@ curl https://<host>/learner/index -H "X-Admin-Key: $ADMIN_KEY"
 ### ย้อนกลับ
 
 ```bash
-curl -X POST https://<host>/learner/index/rollback \
+curl -X POST https://152.42.177.130.sslip.io/agent/learner/index/rollback \
   -H "X-Admin-Key: $ADMIN_KEY" -H "Content-Type: application/json" -d '{}'
 ```
 
@@ -155,7 +160,7 @@ curl -X POST https://<host>/learner/index/rollback \
 (เช่นปิดหลักสูตรเก่าทิ้งจำนวนมาก) ให้เติม `?force=true`
 
 ```bash
-curl -X POST "https://<host>/learner/index?force=true" ...
+curl -X POST "https://152.42.177.130.sslip.io/agent/learner/index?force=true" ...
 ```
 
 `force` ข้ามได้แค่ด่านขนาดเท่านั้น ด่านข้อมูลส่วนบุคคลและด่านอื่นข้ามไม่ได้
