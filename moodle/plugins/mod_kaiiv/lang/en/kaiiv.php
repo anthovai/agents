@@ -146,6 +146,7 @@ $string['istrue'] = 'True';
 $string['isfalse'] = 'False';
 $string['pickatleastone'] = 'Tick at least one answer before submitting.';
 $string['unsupportedtype'] = 'This kind of interaction cannot be shown by this version of the player. Tell whoever administers the site.';
+$string['interactionword'] = 'Interaction';
 
 // ---- failures -------------------------------------------------------------
 // Named rather than generic, because every one of these means something

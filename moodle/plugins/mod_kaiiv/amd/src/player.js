@@ -28,9 +28,26 @@ import {register as registerInteractions} from './interactions';
 
 import $ from 'jquery';
 import Ajax from 'core/ajax';
-import Str from 'core/str';
 import Log from 'core/log';
 import Beacon from 'local_kaiproctor/beacon';
+
+// A named import, and the difference is not stylistic.
+//
+// Moodle's AMD modules come in two shapes. core/ajax and core/log are hand
+// written AMD that return an object, so a default import picks up that
+// object. core/str is an ES module Moodle transpiles, so its built form sets
+// __esModule and exports names only — there is no default, and importing one
+// gives undefined.
+//
+// It fails in the worst place: the bundle loads, the fork evaluates, and the
+// page dies on the first call with "cannot read properties of undefined
+// (reading 'getStrings')" — pointing at this file rather than at the import.
+// jsdom did not catch it either, because a stub is whatever shape the stub
+// was written in.
+//
+// To check which shape a Moodle module has, look for __esModule in its built
+// file: lib/amd/build/<name>.min.js.
+import {getStrings} from 'core/str';
 
 const H5P = window.H5P;
 
@@ -46,7 +63,7 @@ const REPORT_EVERY_MS = 15000;
 /** Strings the interactions need. Fetched once, before anything is drawn. */
 const STRING_KEYS = [
     'correct', 'wrong', 'tryagain', 'continue', 'submitanswer', 'youranswer',
-    'istrue', 'isfalse', 'pickatleastone', 'unsupportedtype',
+    'istrue', 'isfalse', 'pickatleastone', 'unsupportedtype', 'interactionword',
     'error:notsaved', 'play', 'pause', 'back10',
 ];
 
@@ -84,6 +101,19 @@ class Player {
             submit: (interactionid, response) => this.submit(interactionid, response),
         });
 
+        // Taken out of the document before the fork touches the stage.
+        //
+        // attach() empties the stage and builds its own DOM in it, which
+        // destroys the <video> the template put there — and the backend then
+        // has nothing to drive, which surfaces as "cannot read properties of
+        // null (reading 'addEventListener')" from inside backend.js.
+        //
+        // It is not recreated afterwards, it is put back: the proctoring
+        // adapter looks for a real <video> on the page, and a fresh element
+        // would leave anything already holding a reference watching a node
+        // that is no longer attached to anything.
+        this.reserveVideoElement();
+
         this.instance = new H5P.InteractiveVideo(this.params(), this.config.cmid, {});
 
         this.instance.attach($(this.stage));
@@ -91,6 +121,28 @@ class Player {
 
         this.watchPlayhead();
         this.resume();
+    }
+
+    /**
+     * Hand the page's player element to the shim for safekeeping.
+     *
+     * One element per provider, and only one of them is ever in the markup —
+     * templates/player.mustache renders the branch for the source this
+     * activity has.
+     */
+    reserveVideoElement() {
+        const element = this.stage.querySelector(
+            '[data-region="video"], [data-region="youtube"], [data-region="vimeo"]');
+        if (!element) {
+            return;
+        }
+
+        // The framing div goes with it. A <video> with no intrinsic size and
+        // nothing around it renders as a black rectangle the height of the
+        // screen until metadata arrives.
+        const frame = element.closest('.ratio') || element;
+        frame.remove();
+        H5P.reservePlayerElement(frame);
     }
 
     /**
@@ -140,7 +192,10 @@ class Player {
             l10n: {
                 play: this.strings.play,
                 pause: this.strings.pause,
-                interaction: this.strings.continue,
+                // The word a screen reader reads before a marker's own label.
+                // It was the continue button's text once, which announced
+                // every marker on the seek bar as "Continue".
+                interaction: this.strings.interactionword,
             },
         };
     }
@@ -168,6 +223,10 @@ class Player {
             pause: item.pauses,
             displayType: item.display,
             label: item.label,
+            // What the forked player puts in the marker's accessible name,
+            // after the label. Left out it reads "Interaction. undefined" to
+            // a screen reader, which sounds like a fault rather than a gap.
+            libraryTitle: item.typelabel || '',
             // Marked questions are posters whatever the row says. A question
             // the learner can decline to open is not a question the video can
             // refuse to continue past, and displayType is an authoring
@@ -218,13 +277,32 @@ class Player {
      * Report where the playhead is, periodically and on the way out.
      */
     watchPlayhead() {
-        this.instance.on('stateUpdate', () => {
+        // Listened to on the video, not on the player.
+        //
+        // The shim triggers these on the H5P.Video instance, which is where
+        // upstream triggers them too. Registering them on the InteractiveVideo
+        // — the obvious-looking object, since that is what we constructed —
+        // silently never fires: upstream relies on H5P core bubbling events
+        // from a child to its parent, and the shim does not bubble.
+        //
+        // Nothing complains. Progress is never reported, the due rule is never
+        // enforced, and the page looks exactly as it should until somebody
+        // measures it. The browser check is what found it.
+        const video = this.instance.video;
+        if (!video) {
+            Log.error('kaiiv: the player has no video to watch');
+            return;
+        }
+
+        video.on('stateUpdate', () => {
+            this.enforceDue();
+
             if (Date.now() - this.lastReported >= REPORT_EVERY_MS) {
                 this.report(false, false);
             }
         });
 
-        this.instance.on('stateChange', (event) => {
+        video.on('stateChange', (event) => {
             if (event.data === H5P.Video.ENDED) {
                 this.finished = true;
                 this.report(true, false);
@@ -246,6 +324,54 @@ class Player {
         window.addEventListener('pagehide', () => {
             this.report(this.finished, true);
         });
+    }
+
+    /**
+     * Put the playhead back if it has got past something unanswered.
+     *
+     * The fork has its own skip prevention, and params() switches it on. It
+     * guards the seek bar, which is what a learner uses — and only that. The
+     * browser check found the hole by setting video.currentTime directly:
+     * the question disappeared and playback carried on, because nothing in
+     * the fork is watching the element it does not own.
+     *
+     * Anybody with a console can do the same, and the activity claims the
+     * video will not continue past an unanswered question. So the rule is
+     * enforced here too, against the playhead rather than against the
+     * control: at or past the point and unanswered means go back to it.
+     *
+     * The server is still the record — an answer skipped this way is simply
+     * never marked, and the grade counts what was marked. This is what stops
+     * a learner reaching the end believing they finished.
+     */
+    enforceDue() {
+        if (!this.config.mustanswer || !this.instance || !this.instance.video) {
+            return;
+        }
+
+        const at = this.instance.video.getCurrentTime();
+
+        // `answered` is set on these same objects by interactions.js when the
+        // server accepts an answer, so this reads the current state rather
+        // than the state the page loaded with.
+        const due = (this.config.items || []).filter(
+            (item) => item.pauses && !item.answered && item.start <= at);
+
+        if (!due.length) {
+            return;
+        }
+
+        // Earliest first: sending them back to the last one they passed would
+        // let them skip the ones before it.
+        const first = due.reduce((a, b) => (a.start <= b.start ? a : b));
+
+        // A margin, because the playhead is sampled rather than continuous
+        // and will legitimately sit a fraction past the point the fork
+        // paused at. Without it this fights the fork over tenths of a second.
+        if (at > first.start + 0.5) {
+            this.instance.video.pause();
+            this.instance.video.seek(first.start);
+        }
     }
 
     /**
@@ -282,16 +408,19 @@ class Player {
     resume() {
         // Below this, resuming is worse than not: it skips an opening the
         // learner has barely seen, in exchange for saving them a few seconds.
-        if (this.config.resumeat > 5) {
-            this.instance.on('ready', () => {
-                this.instance.video.seek(this.config.resumeat);
-            });
+        if (this.config.resumeat <= 5 || !this.instance.video) {
+            return;
         }
+
+        // On the video, for the reason watchPlayhead() records.
+        this.instance.video.on('ready', () => {
+            this.instance.video.seek(this.config.resumeat);
+        });
     }
 }
 
 export const init = (config) => {
-    Str.get_strings(STRING_KEYS.map((key) => ({
+    getStrings(STRING_KEYS.map((key) => ({
         key: key, component: 'mod_kaiiv',
     }))).then((resolved) => {
         const strings = {};

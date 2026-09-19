@@ -54,6 +54,18 @@ if ($enginefailed) {
         . ' ' . (string) ($timeline['detail'] ?? ''), DEBUG_NORMAL);
 }
 
+// The kind, in words, for the marker a screen reader reads out.
+//
+// Added here rather than asked of the engine: what a type is called is a
+// language question, and the engine holds no language. Without it the forked
+// player builds its marker label from an undefined field and announces
+// "Interaction. undefined" — which is worse than saying nothing, because it
+// sounds like a fault rather than a missing word.
+foreach ($items as $index => $item) {
+    $items[$index]['typelabel'] =
+        \mod_kaiiv\timeline::type_label((string) $item['type']);
+}
+
 $PAGE->requires->js_call_amd('mod_kaiiv/player', 'init', [[
     'cmid' => (int) $cm->id,
     'provider' => $sourceinfo['provider'],

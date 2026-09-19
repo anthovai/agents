@@ -115,6 +115,33 @@ var Event2 = function(type, data, extras) {
 };
 
 /**
+ * The page's player element, held between the stage being emptied and the
+ * video being attached.
+ *
+ * Module-level rather than passed through, because the two ends are the fork's
+ * to schedule: player.js hands it over before constructing the player, and the
+ * fork calls video.attach() somewhere inside its own setup. There is no
+ * argument that travels between those two points.
+ */
+var reservedElement = null;
+
+/**
+ * @param {Element} element already removed from the document
+ */
+var reservePlayerElement = function(element) {
+    reservedElement = element;
+};
+
+/**
+ * @return {Element|null} the reserved element, once
+ */
+var takeReservedElement = function() {
+    var element = reservedElement;
+    reservedElement = null;
+    return element;
+};
+
+/**
  * H5P.Video, over our own backends.
  *
  * The fork asks a video for rather more than mod_kaivideo's player does —
@@ -153,6 +180,22 @@ var Video = function(params, contentId, extras) {
 
     self.attach = function($wrapper) {
         var root = $wrapper.get(0);
+
+        // Put the page's own player element into the wrapper the fork built.
+        //
+        // The fork empties the stage before it builds its own DOM, which
+        // destroys the <video> that templates/player.mustache put there. So
+        // player.js takes it out of the document first and leaves it here,
+        // and this is where it goes back in.
+        //
+        // Moved rather than recreated, and that is the point: the proctoring
+        // adapter looks for a real <video> on the page, and re-creating one
+        // would leave anything already holding a reference watching a
+        // detached node with no way to find out.
+        var reserved = takeReservedElement();
+        if (reserved && !root.contains(reserved)) {
+            root.appendChild(reserved);
+        }
 
         return Backend.create(self.params, root).then(function(built) {
             backend = built;
@@ -553,6 +596,11 @@ var H5P = {
     jQuery: $,
     EventDispatcher: EventDispatcher,
     Video: Video,
+
+    // Not an H5P API. Ours, and the only way the page's own <video> survives
+    // the fork emptying the stage it was sitting in. player.js calls it before
+    // constructing the player; Video.attach puts the element back.
+    reservePlayerElement: reservePlayerElement,
 
     // The fork registers itself under these two and then reads them back
     // — interaction.js reaches for H5P.InteractiveVideo to find the

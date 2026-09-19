@@ -131,7 +131,15 @@ const STUBS = {
             return Promise.resolve({ok: true});
         }),
     },
+    // Shaped the way Moodle's real core/str is: an ES module Moodle
+    // transpiles, so the built form sets __esModule and exports names with no
+    // default. Getting this wrong here is how a default import survived the
+    // smoke test and then failed on the first real page — a stub is whatever
+    // shape the stub was written in, which is the standing limit of this file.
     'core/str': {
+        __esModule: true,
+        getStrings: (requests) => Promise.resolve(
+            requests.map((one) => 'str:' + one.key)),
         get_strings: (requests) => Promise.resolve(
             requests.map((one) => 'str:' + one.key)),
     },

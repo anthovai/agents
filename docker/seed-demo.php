@@ -820,6 +820,49 @@ $interactions = [
                 . 'เตรียมบัตรประจำตัวและตรวจว่ามีแสงพอ',
         ],
     ],
+    [
+        'starttime' => 33, 'type' => 'dragtext', 'category' => 'ข้อมูลใบหน้า',
+        'label' => 'คำถามที่ 6',
+        'feedback' => 'ลำดับของขั้นตอนคือสิ่งที่ทำให้การปลอมด้วยรูปถ่ายไม่ผ่าน',
+        'authored' => [
+            'text' => 'ลากคำไปเติมให้ถูกช่อง',
+            'lines' => ['ระบบ *ตรวจจับ* ใบหน้าก่อน แล้วจึง *เทียบ* กับที่ลงทะเบียนไว้'],
+        ],
+    ],
+    [
+        'starttime' => 38, 'type' => 'marktheword', 'category' => 'หลักฐาน',
+        'label' => 'คำถามที่ 7',
+        'feedback' => 'สองคำนี้คือสิ่งที่ระบบเก็บ ส่วนที่เหลือไม่ได้เก็บ',
+        'authored' => [
+            'text' => 'เลือกคำที่เป็นสิ่งที่ระบบบันทึกไว้',
+            'passage' => 'ระบบบันทึก *เหตุการณ์* และ *เวลา* แต่ไม่บันทึก '
+                . 'เสียง หรือ หน้าจอ ของผู้เรียน',
+        ],
+    ],
+    [
+        // The two kinds that do not stop the video. They are given a window
+        // rather than a moment, and displaytype button, so that the marker on
+        // the seekbar is exercised as well as the poster.
+        'starttime' => 43, 'endtime' => 48, 'type' => 'image',
+        'displaytype' => 'button', 'category' => '',
+        'label' => 'แผนผังขั้นตอน',
+        'feedback' => '',
+        'authored' => [
+            'url' => $CFG->wwwroot . '/theme/image.php/boost/core/1/i/risk_xss',
+            'alt' => 'ไอคอนตัวอย่าง ใช้แทนแผนผังขั้นตอนการยืนยันตัวตน',
+            'caption' => 'ขั้นตอนการยืนยันตัวตนก่อนเข้าสอบ',
+        ],
+    ],
+    [
+        'starttime' => 48, 'endtime' => 53, 'type' => 'link',
+        'displaytype' => 'button', 'category' => '',
+        'label' => 'นโยบายข้อมูล',
+        'feedback' => '',
+        'authored' => [
+            'url' => $CFG->wwwroot . '/admin/tool/policy/index.php',
+            'title' => 'อ่านนโยบายการใช้ข้อมูลส่วนบุคคล',
+        ],
+    ],
 ];
 
 // Per item rather than all-or-nothing, for the reason the block above records:
