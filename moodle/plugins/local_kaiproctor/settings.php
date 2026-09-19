@@ -24,6 +24,21 @@ if ($hassiteconfig) {
         PARAM_URL
     ));
 
+    // The interactive video engine, which mod_kaiiv talks to.
+    //
+    // It lives on this page rather than on the activity's own settings for
+    // the same reason the face service does: it is part of this deployment,
+    // it uses the same shared key below, and an administrator who has to find
+    // three separate pages to point a stack at itself will get one of them
+    // wrong. mod_kaiiv reads it from here — see its classes/engine.php.
+    $settings->add(new admin_setting_configtext(
+        'local_kaiproctor/kaiivserviceurl',
+        get_string('settings:kaiivserviceurl', 'local_kaiproctor'),
+        get_string('settings:kaiivserviceurl_desc', 'local_kaiproctor'),
+        'http://kaiiv-service:9200',
+        PARAM_URL
+    ));
+
     $settings->add(new admin_setting_configpasswordunmask(
         'local_kaiproctor/apikey',
         get_string('settings:apikey', 'local_kaiproctor'),

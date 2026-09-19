@@ -44,3 +44,8 @@ deploy/digitalocean/.env
 
 # Real keys for the running deployment. Never committed.
 handoff/
+
+# The interactive video build toolchain. amd/build is committed — a customer
+# installing the plugin has a PHP host and not a node toolchain — but the
+# 200MB that produced it is not.
+moodle/plugins/mod_kaiiv/node_modules/

@@ -697,6 +697,155 @@ foreach ($questions as $question) {
     mtrace("  {$question['type']} at {$question['attime']}s");
 }
 
+mtrace('interactive video (KAISER engine):');
+
+// mod_kaiiv, the forked player, beside mod_kaivideo so the two can be looked
+// at side by side. It needs kaiiv-service to be up: the authored text is split
+// into "what may be shown" and "what may not" by the engine, and there is
+// deliberately no local fallback that would do that splitting here.
+require_once($CFG->dirroot . '/mod/kaiiv/lib.php');
+
+$kaiivname = 'วิดีโอแบบมีปฏิสัมพันธ์ (KAISER IV)';
+$existing = $DB->get_record('kaiiv', ['course' => $course->id, 'name' => $kaiivname]);
+
+if ($existing) {
+    mtrace("  already present (id {$existing->id})");
+    $kaiiv = $existing;
+    $kaiivcm = get_coursemodule_from_instance('kaiiv', $kaiiv->id);
+} else {
+    $module = $DB->get_record('modules', ['name' => 'kaiiv'], '*', MUST_EXIST);
+    $instance = (object) [
+        'course' => $course->id,
+        'name' => $kaiivname,
+        'intro' => '<p>ตัวเล่นที่ fork มาจาก H5P Interactive Video ตรวจคำตอบที่เซิร์ฟเวอร์</p>',
+        'introformat' => FORMAT_HTML,
+        'videourl' => $CFG->wwwroot . '/local/kaiproctor/samples/lesson.mp4',
+        'posterstart' => 1,
+        'showbookmarks' => 1,
+        'showendscreen' => 1,
+        'mustanswer' => 1,
+        'allowreview' => 1,
+        'maxattempts' => 2,
+        'grade' => 100,
+        'completionanswerall' => 0,
+        'completionwatched' => 0,
+    ];
+    $instance->id = kaiiv_add_instance($instance);
+
+    $kaiivcm = (object) [
+        'course' => $course->id,
+        'module' => $module->id,
+        'instance' => $instance->id,
+        'section' => 0,
+        'visible' => 1,
+        'completion' => COMPLETION_TRACKING_NONE,
+    ];
+    $kaiivcm->coursemodule = add_course_module($kaiivcm);
+    course_add_cm_to_section($course->id, $kaiivcm->coursemodule, 0);
+
+    $kaiiv = $DB->get_record('kaiiv', ['id' => $instance->id], '*', MUST_EXIST);
+    $kaiivcm = get_coursemodule_from_id('kaiiv', $kaiivcm->coursemodule);
+    mtrace("  created cmid {$kaiivcm->id}");
+}
+
+// One of each kind the forked player draws differently, early enough that
+// nobody has to watch a whole video to reach the last one. Seeded rather than
+// left to a test to create, because a type that only ever exists inside a test
+// is a type nobody has looked at on a real page.
+//
+// The asterisks below are the authored form. They are sent to the engine and
+// never stored — if one of them ever turns up in the kaiiv_interaction table,
+// something has stopped going through engine::author().
+$interactions = [
+    [
+        'starttime' => 3, 'type' => 'choice', 'category' => 'การเฝ้าดู',
+        'label' => 'คำถามที่ 1',
+        'feedback' => 'ระบบตรวจว่ามีคนอยู่หน้ากล้องเป็นระยะ',
+        'authored' => [
+            'text' => 'ระหว่างเรียนบทเรียนที่มีการเฝ้าดู ผู้เรียนต้องทำอย่างไร',
+            'options' => [
+                ['text' => 'อยู่หน้ากล้องตลอดเวลา', 'correct' => true],
+                ['text' => 'ปิดกล้องได้ถ้าเสียงยังดังอยู่', 'correct' => false],
+                ['text' => 'สลับไปหน้าอื่นได้ตามต้องการ', 'correct' => false],
+            ],
+        ],
+    ],
+    [
+        'starttime' => 8, 'type' => 'truefalse', 'category' => 'การเฝ้าดู',
+        'label' => 'คำถามที่ 2',
+        'feedback' => 'ทุกครั้งที่ออกจากหน้าต่างถูกบันทึกเป็นหลักฐาน',
+        'authored' => [
+            'text' => 'การออกจากหน้าต่างบทเรียนถูกบันทึกไว้',
+            'correct' => true,
+        ],
+    ],
+    [
+        'starttime' => 13, 'type' => 'multichoice', 'category' => 'หลักฐาน',
+        'label' => 'คำถามที่ 3',
+        'feedback' => 'สิ่งที่บันทึกคือเหตุการณ์ ไม่ใช่ภาพหรือลักษณะของผู้เรียน',
+        'authored' => [
+            'text' => 'ระบบบันทึกเหตุการณ์ใดไว้เป็นหลักฐานบ้าง (เลือกได้หลายข้อ)',
+            'options' => [
+                ['text' => 'ออกจากหน้าต่างบทเรียน', 'correct' => true],
+                ['text' => 'ไม่พบใบหน้าหน้ากล้อง', 'correct' => true],
+                ['text' => 'สีเสื้อของผู้เรียน', 'correct' => false],
+                ['text' => 'เวลาที่เริ่มและจบบทเรียน', 'correct' => true],
+            ],
+        ],
+    ],
+    [
+        'starttime' => 18, 'type' => 'shorttext', 'category' => 'ข้อมูลใบหน้า',
+        'label' => 'คำถามที่ 4',
+        'feedback' => 'เก็บเป็นเวกเตอร์ตัวเลข ไม่ใช่รูปถ่าย',
+        'authored' => [
+            'text' => 'ข้อมูลใบหน้าถูกเก็บไว้ในรูปแบบใด (ตอบเป็นคำเดียว)',
+            'accept' => ['เวกเตอร์', 'vector', 'embedding'],
+        ],
+    ],
+    [
+        'starttime' => 23, 'type' => 'blanks', 'category' => 'ข้อมูลใบหน้า',
+        'label' => 'คำถามที่ 5',
+        'feedback' => 'ทั้งสองอย่างเป็นการเทียบตัวเลข ไม่ใช่การเทียบรูป',
+        'authored' => [
+            'text' => 'เติมคำในช่องว่าง',
+            'lines' => ['ระบบเก็บใบหน้าเป็น *เวกเตอร์/vector* แล้วเทียบด้วยค่า *ระยะห่าง/distance*'],
+        ],
+    ],
+    [
+        'starttime' => 28, 'type' => 'label', 'category' => '',
+        'label' => 'ข้อความ',
+        'feedback' => '',
+        'authored' => [
+            'text' => 'ส่วนถัดไปเป็นขั้นตอนการยืนยันตัวตนก่อนเริ่มทำข้อสอบ '
+                . 'เตรียมบัตรประจำตัวและตรวจว่ามีแสงพอ',
+        ],
+    ],
+];
+
+// Per item rather than all-or-nothing, for the reason the block above records:
+// skipping the whole list once any item exists leaves every already-seeded
+// environment without whatever was added to it afterwards.
+foreach ($interactions as $interaction) {
+    $already = $DB->record_exists_select('kaiiv_interaction',
+        'kaiivid = :id AND starttime = :starttime',
+        ['id' => $kaiiv->id, 'starttime' => $interaction['starttime']]);
+    if ($already) {
+        mtrace("  already have one at {$interaction['starttime']}s");
+        continue;
+    }
+
+    $saved = \mod_kaiiv\timeline::save((int) $kaiiv->id, $interaction);
+    if (empty($saved['ok'])) {
+        // Named, not swallowed. The commonest cause is the engine being
+        // unreachable, and a seed that reports success over an empty timeline
+        // is a demo that looks broken for a reason nobody can see.
+        mtrace("  FAILED at {$interaction['starttime']}s: "
+            . ($saved['error'] ?? '?') . ' ' . ($saved['detail'] ?? ''));
+        continue;
+    }
+    mtrace("  {$interaction['type']} at {$interaction['starttime']}s");
+}
+
 mtrace('interactive video (YouTube backend):');
 // The second backend, seeded so it is exercised rather than assumed. Big Buck
 // Bunny, Blender Foundation, Creative Commons — a video we are allowed to point

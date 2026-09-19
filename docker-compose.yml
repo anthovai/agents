@@ -85,6 +85,34 @@ services:
     expose:
       - "9100"
 
+  # The interactive video engine. Decides what a learner may see of a
+  # timeline, whether an answer was right, and what the video should do at a
+  # given second — and holds none of it.
+  #
+  # A service rather than a library inside the Moodle plugin because it is
+  # meant to be used by more than one system. Two platforms sharing an engine
+  # that also owned storage would be two platforms arguing about whose copy of
+  # a learner is real; an engine that owns nothing can be shared by both.
+  #
+  # No volumes and no database, deliberately. See kaiiv-service/app/main.py.
+  kaiiv-service:
+    build:
+      context: ./kaiiv-service
+    environment:
+      # Same shared secret as the other two services: a deployment has one
+      # internal key, not three to rotate separately.
+      KAIIV_API_KEY: ${PROCTOR_API_KEY:-change-me}
+    # Not published to the host: only the platform may reach it. A browser
+    # that could reach this service could ask it to mark things, and marking
+    # is the one thing a browser must never be able to ask for directly.
+    expose:
+      - "9200"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:9200/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   llm-gateway:
     image: ghcr.io/berriai/litellm:main-stable
     profiles: ["ai"]
@@ -107,6 +135,8 @@ services:
       db:
         condition: service_healthy
       face-service:
+        condition: service_started
+      kaiiv-service:
         condition: service_started
     environment:
       # Only this container installs; see docker/moodle-entrypoint.sh.
@@ -142,6 +172,7 @@ services:
       - ./moodle/plugins/local_kaiproctor:/var/www/html/public/local/kaiproctor
       - ./moodle/plugins/quizaccess_kaiproctor:/var/www/html/public/mod/quiz/accessrule/kaiproctor
       - ./moodle/plugins/mod_kaivideo:/var/www/html/public/mod/kaivideo
+      - ./moodle/plugins/mod_kaiiv:/var/www/html/public/mod/kaiiv
 
   cron:
     build:
@@ -167,6 +198,7 @@ services:
       - ./moodle/plugins/local_kaiproctor:/var/www/html/public/local/kaiproctor
       - ./moodle/plugins/quizaccess_kaiproctor:/var/www/html/public/mod/quiz/accessrule/kaiproctor
       - ./moodle/plugins/mod_kaivideo:/var/www/html/public/mod/kaivideo
+      - ./moodle/plugins/mod_kaiiv:/var/www/html/public/mod/kaiiv
     # Moodle scheduled tasks (evidence purge, notifications) need a real cron.
     command: sh -c "while true; do php /var/www/html/admin/cli/cron.php >/dev/null 2>&1; sleep 60; done"
 
