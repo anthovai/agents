@@ -189,9 +189,13 @@ class timeline {
             'starttime' => $starttime,
             // An interaction that pauses ends when it is answered rather than
             // when a clock runs out, so its window is a moment. Anything else
-            // stays on screen for as long as the author said.
+            // stays on screen for as long as the author said — and for
+            // DEFAULT_DURATION when they said nothing, because an empty "until"
+            // field used to store endtime = starttime, a window of zero
+            // seconds, and a caption with no window is never on screen at all.
             'endtime' => $split['pauses']
-                ? $starttime : max($starttime, (float) ($fields['endtime'] ?? 0)),
+                ? $starttime
+                : self::window_end($starttime, (float) ($fields['endtime'] ?? 0)),
             'type' => (string) $fields['type'],
             'displaytype' => $split['graded'] && $split['pauses']
                 // Forced. A question the learner can decline to open is not a
@@ -221,6 +225,21 @@ class timeline {
         }
 
         return ['ok' => true, 'id' => (int) $record->id];
+    }
+
+    /** How long something that does not stop the video stays on screen when
+     *  the author gave no end. Long enough to read a line. */
+    const DEFAULT_DURATION = 5.0;
+
+    /**
+     * When a non-pausing interaction leaves the screen.
+     *
+     * @param float $start
+     * @param float $end what the author typed, 0 when they left it empty
+     * @return float
+     */
+    public static function window_end(float $start, float $end): float {
+        return $end > $start ? $end : $start + self::DEFAULT_DURATION;
     }
 
     /**

@@ -33,7 +33,9 @@ amd/src/iv/bubble.js                297   ฟองคำอธิบาย
 amd/src/iv/selector-control.js      253   ตัวเลือกคุณภาพ/คำบรรยาย
 amd/src/iv/accessibility.js         108   ป้ายประกาศให้ screen reader
 amd/src/libcontrols/**              1,395 คีย์บอร์ด/ARIA ของแถบควบคุม
-styles/*.css                              สไตล์ของทั้งหมดข้างบน
+styles/*.css                              สไตล์ของทั้งหมดข้างบน (ยกเว้น kaiiv.css ซึ่งเป็นของเรา)
+fonts/*                                   ฟอนต์ไอคอน H5PInteractiveVideo และ h5p
+pix/Oval.svg, pix/score_h5p_*.svg         ไอคอนคะแนนของหน้าจอจบ
                                   ─────
                                    8,513 บรรทัดที่ไม่ได้เขียนเอง
 ```
@@ -42,6 +44,14 @@ styles/*.css                              สไตล์ของทั้ง�
 ข้อมูลเดิมของ H5P หน้าตาเป็นอย่างไร ตอนเราแปลงมาเป็นตาราง SQL ของเราเอง
 
 ---
+
+Moodle โหลดเฉพาะ `styles.css` ที่ root ของปลั๊กอิน ไฟล์นั้นจึง**สร้างขึ้น**จาก
+`styles/*.css` โดย `tools/build-styles.js` (รันอยู่ใน `npm run build`) — แก้ที่ `styles/`
+ไม่ใช่ที่ `styles.css` สคริปต์นั้นแปลง `url('../fonts/...')` เป็น `[[font:mod_kaiiv|...]]`
+เพราะ path แบบ relative จะชี้ไปที่ธีมแทนปลั๊กอิน
+
+ไอคอนปุ่มควบคุมของ upstream มาจากฟอนต์ `h5p-theme` ของ H5P core ซึ่งเราไม่ได้มี
+จึงแมปไปใช้ Font Awesome 6 ที่ Moodle มีอยู่แล้วใน `styles/kaiiv.css` ทีละปุ่ม
 
 ## สองอย่างที่เราตั้งใจ "ไม่เอา" ของเดิม
 
@@ -71,19 +81,34 @@ H5P ส่ง `content.json` ที่**มีเฉลยอยู่ข้า�
 
 ## รับ patch จากต้นทางทีหลังอย่างไร
 
-โค้ดที่ fork มาอยู่ใน `amd/src/iv/` **แยกจากโค้ดเราทั้งหมด** โดยตั้งใจ
-เพื่อให้ `git diff` กับ upstream ยังอ่านรู้เรื่อง ถ้า H5P แก้บั๊กที่เราก็มี:
+**ไฟล์ที่ fork มาไม่ได้ถูกแก้เลยสักบรรทัด** — `amd/src/iv/*.js`, `amd/src/libcontrols/`
+และ `styles/*.css` (ยกเว้น `kaiiv.css`) ตรงกับต้นทางทุกไบต์ การปรับทั้งหมดอยู่นอกไฟล์เหล่านั้น:
+
+| ปรับตรงไหน | ทำอะไร |
+|---|---|
+| `amd/src/h5pcompat.js` | จัดหา `H5P.*` วิดีโอ แถบเครื่องมือ และ dialog ที่โค้ดต้นทางคาดว่าจะมี |
+| `amd/src/player.js` | แปลงข้อมูลของเราเป็นรูปแบบของ H5P, บังคับกฎห้ามข้าม |
+| `amd/src/interactions.js` | วาดคำถามทุกชนิดแทน `H5P.Question` |
+| `styles/kaiiv.css` | ตัวแปรธีม ไอคอน และสไตล์ของส่วนที่เป็นของเรา |
+| `webpack.config.js` | ชี้ `import 'h5p-lib-controls/...'` ไปที่ `amd/src/libcontrols/` |
+
+ผลคือรับ patch จากต้นทางได้ด้วยการ**แทนที่ไฟล์ทั้งไฟล์** ไม่ต้อง merge ด้วยมือ:
 
 ```sh
-git diff 0e9f997c2d19a8c7be043a84ebf9a1f32008e38b..<commit ใหม่> -- src/scripts/
+git -C <clone ของ h5p-interactive-video> diff 0e9f997c2d19a8c7be043a84ebf9a1f32008e38b..<commit ใหม่> --stat
+cp <clone>/src/scripts/*.js amd/src/iv/
+cp <clone>/src/styles/*.css styles/
+npm run build
+python tests/check_fork.py
+node tests/smoke.js
 ```
 
-แล้วนำมาปรับใส่ด้วยมือ **อย่า** เขียนทับทั้งไฟล์ — ของเราแก้ข้างในไปแล้ว
-และการแก้เหล่านั้นมีคอมเมนต์ `KAIIV:` กำกับทุกจุด
+แล้วรันเทสในเบราว์เซอร์ทั้งสองชุด (`tests/browser_check.py`, `tests/browser_types.py`)
+**ก่อน**ถือว่ารับ patch แล้ว `check_fork.py` จับได้เมื่อต้นทางเรียกใช้อะไรใหม่ที่ shim ไม่มี
+แต่จับไม่ได้ว่าพฤติกรรมเปลี่ยน — บั๊กเกือบทุกตัวที่เจอระหว่างพัฒนา เจอในเบราว์เซอร์
 
-```sh
-grep -rn "KAIIV:" amd/src/iv/
-```
+ถ้าวันหนึ่งจำเป็นต้องแก้ไฟล์ของต้นทางจริงๆ ให้ใส่คอมเมนต์ `KAIIV:` กำกับทุกจุด
+เพื่อให้คนที่รับ patch ครั้งถัดไปหาเจอว่าต้องทำซ้ำตรงไหน — ตอนนี้ยังไม่มีสักจุด
 
 เมื่ออัปเดต commit ที่ fork ต้องแก้ `UPSTREAM-COMMIT.txt` ด้วย ไม่งั้นบรรทัดคำสั่ง
 ข้างบนจะชี้ไปผิดจุดและไม่มีอะไรเตือน

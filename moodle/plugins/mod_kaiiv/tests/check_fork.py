@@ -41,6 +41,11 @@ SHIM = "amd/src/h5pcompat.js"
 # can tell them apart from a name nobody thought about.
 SELF_REGISTERED = {"InteractiveVideo", "InteractiveVideoInteraction"}
 
+# Members of the shim that are ours rather than H5P's, called by player.js and
+# not by the fork. Listed so the "nothing reaches for it" note stays about
+# speculative code; a note that is always there is a note nobody reads.
+OURS = {"reservePlayerElement"}
+
 problems: list[str] = []
 notes: list[str] = []
 
@@ -88,7 +93,7 @@ def check_coverage() -> None:
     # The shim's own rule is to provide what the fork calls and nothing else.
     # An unused member is not dangerous, it is untested: nothing exercises it,
     # so it rots quietly and then somebody relies on it.
-    extra = provided - used - SELF_REGISTERED
+    extra = provided - used - SELF_REGISTERED - OURS
     if extra:
         notes.append(
             "h5pcompat.js provides members nothing reaches for: "
@@ -159,6 +164,56 @@ def check_upstream_pin_is_real() -> None:
             f"repositories to a full commit id; found {len(found)}")
 
 
+def check_size_units_still_match() -> None:
+    """player.js converts our percentages into the fork's em units using two
+    numbers read off the fork. If an upstream patch changes either, every
+    interaction is silently drawn the wrong size — the first version of the
+    conversion was missing entirely, and each question covered the whole
+    video with a white box that looked like a failed video load."""
+    source = read(ROOT / "amd/src/iv/interactive-video.js")
+    for line in ("this.fontSize = 16;", "this.width = 640;"):
+        if line not in source:
+            problems.append(
+                f"iv/interactive-video.js no longer contains {line!r}. "
+                f"FORK_WIDTH_EM in amd/src/player.js is derived from it and "
+                f"has to be brought back in step.")
+
+
+def check_members_of_what_the_shim_hands_out() -> None:
+    """The shim gives the fork three objects: a video, a toolbar and a dialog.
+
+    check_coverage() compares H5P.* names, and that caught none of the gaps
+    that actually broke the player in a browser — getHandlerName() on the
+    video, the whole dialog, $dialogContainer on the toolbar. Each was a member
+    of one of these three, reached for through a variable, and each surfaced
+    as "cannot read properties of undefined" at the moment a learner did the
+    thing that needed it.
+
+    So every member the fork reads off them is listed and looked for in the
+    shim, as `self.<name> =`. A name the fork reaches for only through the
+    editor (this.editor.dnb...) is left out: there is no editor here.
+    """
+    shim = read(ROOT / SHIM)
+    forked = "\n".join(read(path) for folder in FORKED
+                       for path in (ROOT / folder).rglob("*.js"))
+
+    surfaces = {
+        "video": r"(?<!editor\.)\b(?:this|self|that|player)\.video\.([A-Za-z_$][\w$]*)",
+        "toolbar": r"(?<!editor\.)\b(?:this|self|that|player)\.dnb\.([A-Za-z_$][\w$]*)",
+        "dialog": r"\bdnb\.dialog\.([A-Za-z_$][\w$]*)",
+    }
+    for surface, pattern in surfaces.items():
+        used = set(re.findall(pattern, forked))
+        # What the shim's EventDispatcher gives every one of them.
+        used -= {"on", "off", "once", "trigger"}
+        missing = sorted(name for name in used
+                         if not re.search(r"\bself\." + re.escape(name) + r"\s*=", shim))
+        if missing:
+            problems.append(
+                f"the fork reads these off the {surface} the shim supplies, and "
+                f"the shim does not set them: {', '.join(missing)}")
+
+
 def check_no_build_output_pretending_to_be_a_build() -> None:
     """mod_kaivideo's build script copies AMD sources unminified, which is a
     correct build for plain AMD. The fork is not plain AMD — it is ES modules
@@ -185,6 +240,8 @@ def main() -> int:
     check_self_registration_happens()
     check_licences_travel_with_it()
     check_upstream_pin_is_real()
+    check_size_units_still_match()
+    check_members_of_what_the_shim_hands_out()
     check_no_build_output_pretending_to_be_a_build()
 
     for note in notes:

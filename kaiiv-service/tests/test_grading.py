@@ -119,6 +119,18 @@ def test_integer_keys_are_read_the_same_as_string_keys():
     assert correct
 
 
+def test_a_list_of_gaps_is_read_by_position():
+    """What PHP sends after json_decode($x, true) and json_encode again.
+
+    Found in a real browser: every gap answer from Moodle came back "could
+    not be marked", because {"0": ..., "1": ...} had become [..., ...] on the
+    way through.
+    """
+    stored, correct = mark("blanks", GAPS, ["France", "Paris"])
+    assert correct
+    assert stored == {"0": "france", "1": "paris"}
+
+
 # --------------------------------------------------------------------------
 # Marked words
 # --------------------------------------------------------------------------

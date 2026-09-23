@@ -60,6 +60,13 @@ H5P.InteractiveVideoInteraction = Interaction;
 /** How often the playhead position is sent while playing. */
 const REPORT_EVERY_MS = 15000;
 
+/** The fork's notional video size in em: this.width (640) over this.fontSize
+ *  (16) across, and that divided by 16:9 down. See asInteraction(). Read off
+ *  iv/interactive-video.js rather than chosen; if upstream changes those two
+ *  numbers, these have to follow. */
+const FORK_WIDTH_EM = 640 / 16;
+const FORK_HEIGHT_EM = FORK_WIDTH_EM * 9 / 16;
+
 /** Strings the interactions need. Fetched once, before anything is drawn. */
 const STRING_KEYS = [
     'correct', 'wrong', 'tryagain', 'continue', 'submitanswer', 'youranswer',
@@ -99,6 +106,26 @@ class Player {
         registerInteractions(H5P, {
             strings: this.strings,
             submit: (interactionid, response) => this.submit(interactionid, response),
+            // Played through the video rather than the InteractiveVideo, so
+            // the due rule in enforceDue() still sees it: resuming is only a
+            // request, and an interaction that is still unanswered pulls the
+            // playhead straight back.
+            resume: () => {
+                if (!this.instance) {
+                    return;
+                }
+                // A marker interaction is shown in the dialog. Closing it
+                // first is what the fork listens for to put its own state
+                // back — playing underneath an open dialog leaves the video
+                // running behind a panel the learner has to find the X on.
+                const dialog = this.instance.dnb && this.instance.dnb.dialog;
+                if (dialog && dialog.$dialog && !dialog.$dialog.prop('hidden')) {
+                    dialog.close();
+                }
+                if (this.instance.video) {
+                    this.instance.video.play();
+                }
+            },
         });
 
         // Taken out of the document before the fork touches the stage.
@@ -214,12 +241,26 @@ class Player {
                 // clock runs out, so its window is a moment rather than a
                 // span. Given a hair of width because the fork treats
                 // from === to as an interaction that is never on screen.
-                to: item.pauses ? item.start + 0.01 : item.end,
+                // The fallback is for rows saved before timeline::window_end()
+                // existed, whose end equals their start and which would
+                // otherwise never be on screen. Same five seconds as the PHP.
+                to: item.pauses ? item.start + 0.01
+                    : (item.end > item.start ? item.end : item.start + 5),
             },
+            // Position is a percentage both sides, so x and y pass through.
+            // Size is not: upstream measures width and height in em against a
+            // notional video 40em across (its fixed width of 640 over a font
+            // size of 16) and 22.5em down at 16:9. We store percentages, which
+            // is what an author means by "60% of the video".
+            //
+            // Passed through unconverted, 60 became 60em on a 40em video —
+            // 150% — and every question was drawn over the whole frame with a
+            // white background, which looked exactly like the video had
+            // failed to load.
             x: item.x,
             y: item.y,
-            width: item.width,
-            height: item.height,
+            width: item.width * FORK_WIDTH_EM / 100,
+            height: item.height * FORK_HEIGHT_EM / 100,
             pause: item.pauses,
             displayType: item.display,
             label: item.label,
@@ -370,7 +411,23 @@ class Player {
         // paused at. Without it this fights the fork over tenths of a second.
         if (at > first.start + 0.5) {
             this.instance.video.pause();
-            this.instance.video.seek(first.start);
+            // Through the fork's own seek, not the video's. The fork keeps a
+            // pointer to the next interaction it expects to show, and resets
+            // it only when it is the one seeking. Seeking the video directly
+            // moved the playhead back without telling it, so it went on
+            // looking for whatever came after the point the learner had
+            // jumped to — and showed the question at 00:08 over a playhead at
+            // 00:03. Forced, because the fork's own skip rule would otherwise
+            // be consulted about a seek whose whole purpose is that rule.
+            this.instance.seek(first.start, {force: true});
+
+            // And told to draw what is there. The fork renders interactions
+            // from its own playback loop, which does not run while the video
+            // is paused — and it is always paused here. Without this the
+            // playhead came back to the question and the question did not
+            // come back with it: a paused video, no card, and a learner who
+            // could neither answer nor go on, for good.
+            this.instance.toggleInteractions(first.start);
         }
     }
 
@@ -406,15 +463,35 @@ class Player {
      * Put the playhead back where the learner left it.
      */
     resume() {
+        // Not past anything they have not answered. The server keeps the
+        // furthest point reached, which can be beyond a question — they may
+        // have been pulled back to it and left — and resuming there only to
+        // have enforceDue() pull them straight back is two seeks where one
+        // would do. Stopping just short means the question arrives by
+        // playing into it, the way it did the first time.
+        let target = this.config.resumeat;
+        const unanswered = (this.config.items || [])
+            .filter((item) => item.pauses && !item.answered && item.start < target)
+            .map((item) => item.start);
+        if (unanswered.length) {
+            target = Math.max(0, Math.min(...unanswered) - 1);
+        }
+
         // Below this, resuming is worse than not: it skips an opening the
         // learner has barely seen, in exchange for saving them a few seconds.
-        if (this.config.resumeat <= 5 || !this.instance.video) {
+        if (target <= 5 || !this.instance.video) {
             return;
         }
 
         // On the video, for the reason watchPlayhead() records.
+        // Through the fork's seek for the reason enforceDue() gives, and
+        // forced: the fork's skip rule measures against the furthest point
+        // reached in this page load, which on arrival is zero, and would
+        // otherwise refuse to take the learner back to where the server
+        // recorded they had got to. enforceDue() still pulls them back to
+        // anything before that point they have not answered.
         this.instance.video.on('ready', () => {
-            this.instance.video.seek(this.config.resumeat);
+            this.instance.seek(target, {force: true});
         });
     }
 }

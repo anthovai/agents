@@ -137,10 +137,23 @@ const outcomeArea = ($body, ctx) => {
         hidden: true,
     });
 
-    $outcome.append($verdict, $feedback, $retry);
+    // The way on. Without it a learner who has just answered is left looking
+    // at a card over a paused video with nothing on it to press, and has to
+    // work out that the play button in the bar underneath is what resumes —
+    // which it is, but a question that ends by leaving the learner stuck is
+    // a question that generates support calls.
+    const $continue = $('<button>', {
+        'type': 'button',
+        'class': 'btn btn-primary me-2',
+        'data-action': 'continue',
+        'text': ctx.strings.continuelabel,
+        hidden: true,
+    }).on('click', () => ctx.resume());
+
+    $outcome.append($verdict, $feedback, $continue, $retry);
     $body.append($outcome);
 
-    return {$outcome, $verdict, $feedback, $retry};
+    return {$outcome, $verdict, $feedback, $retry, $continue};
 };
 
 /**
@@ -169,6 +182,7 @@ const send = (item, response, ctx, area, $submit, onSettled) => {
                 .addClass('text-warning').text(ctx.strings.notsaved);
             area.$feedback.text('');
             area.$retry.prop('hidden', false);
+            area.$continue.prop('hidden', true);
             area.$outcome.prop('hidden', false);
             if ($submit) {
                 $submit.prop('disabled', false);
@@ -192,6 +206,13 @@ const send = (item, response, ctx, area, $submit, onSettled) => {
         area.$feedback.html(verdict.revealed ? (verdict.feedback || '') : '');
 
         area.$retry.prop('hidden', verdict.correct || !verdict.mayretry);
+        // Offered after every verdict, including a wrong one with a retry
+        // left. The rule the video enforces is that a question has to be
+        // answered, not answered correctly — the same rule the engine's due()
+        // and the completion condition use — so a learner who would rather
+        // move on than try again is entitled to, and the card should say so
+        // rather than leave them hunting for the play button in the bar.
+        area.$continue.prop('hidden', false);
         area.$outcome.prop('hidden', false);
 
         if (onSettled) {
@@ -207,6 +228,22 @@ const send = (item, response, ctx, area, $submit, onSettled) => {
         }
     });
 };
+
+/**
+ * A text box the browser will not offer to fill in from history.
+ *
+ * autocomplete is set with .attr() and never in the property map, and the
+ * difference is not stylistic. $('<input>', {...}) treats any key that is also
+ * a jQuery method as a call to that method — and jqueryui, which player.js
+ * loads for the seek bar, adds $.fn.autocomplete. So {autocomplete: 'off'}
+ * stopped being an attribute and became $input.autocomplete('off'), which
+ * throws. Every typed question failed to draw, stayed unanswered, and the due
+ * rule then held the playhead at it for the rest of the video.
+ *
+ * @param {Object} attributes
+ * @returns {jQuery}
+ */
+const typedInput = (attributes) => $('<input>', attributes).attr('autocomplete', 'off');
 
 /**
  * @param {Object} ctx
@@ -363,9 +400,9 @@ RENDERERS.shorttext = ($wrapper, item, ctx, self) => {
     $body.append(
         $('<label>', {'class': 'visually-hidden', 'for': id,
             'text': ctx.strings.youranswer}),
-        $('<input>', {
+        typedInput({
             'type': 'text', 'class': 'form-control', 'id': id,
-            'data-region': 'typed', 'autocomplete': 'off', 'maxlength': 200,
+            'data-region': 'typed', 'maxlength': 200,
         })
     );
 
@@ -436,12 +473,11 @@ const gapped = (draggable) => ($wrapper, item, ctx, self) => {
                     'tabindex': 0,
                 }));
             } else {
-                $line.append($('<input>', {
+                $line.append(typedInput({
                     'type': 'text',
                     'class': 'kaiiv-gap form-control d-inline-block',
                     'style': 'width: 8rem;',
                     'data-gap': gap,
-                    'autocomplete': 'off',
                     'maxlength': 80,
                 }));
             }
@@ -602,6 +638,7 @@ RENDERERS.label = ($wrapper, item, ctx, self) => {
     }).appendTo($body).on('click', () => {
         send(item, null, ctx, outcomeArea($body, ctx), null, () => {
             self.trigger('kaiiv-answered', {correct: true});
+            ctx.resume();
         });
     });
 };
@@ -633,6 +670,7 @@ RENDERERS.image = ($wrapper, item, ctx, self) => {
     }).appendTo($body).on('click', () => {
         send(item, null, ctx, outcomeArea($body, ctx), null, () => {
             self.trigger('kaiiv-answered', {correct: true});
+            ctx.resume();
         });
     });
 };
@@ -659,6 +697,7 @@ RENDERERS.link = ($wrapper, item, ctx, self) => {
     }).appendTo($body).on('click', () => {
         send(item, null, ctx, outcomeArea($body, ctx), null, () => {
             self.trigger('kaiiv-answered', {correct: true});
+            ctx.resume();
         });
     });
 };

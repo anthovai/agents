@@ -126,6 +126,16 @@ def _gaps(content, answers, response):
     All gaps or none, for the same reason the several-answers case above
     refuses partial credit.
     """
+    # A list is accepted as well as a mapping, position meaning gap. Not for
+    # convenience: PHP's json_decode($x, true) turns {"0": "a", "1": "b"} into
+    # an array with integer keys, and re-encoding that produces ["a", "b"].
+    # Our own Moodle client did exactly that, and every gap answer came back
+    # "could not be marked". Any caller that round-trips JSON through a
+    # language with that habit would hit the same, and the answer the learner
+    # gave is the same answer either way.
+    if isinstance(response, list):
+        response = {str(index): word for index, word in enumerate(response)}
+
     if not isinstance(response, dict):
         raise BadResponse("expected a mapping of gap to word")
 

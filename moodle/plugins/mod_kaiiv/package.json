@@ -4,8 +4,8 @@
   "private": true,
   "description": "Build for the forked interactive video player. Not published; see thirdparty/README.md for what was forked and under what licence.",
   "scripts": {
-    "build": "webpack --mode production && node tools/build-plain-amd.js",
-    "dev": "webpack --mode development && node tools/build-plain-amd.js",
+    "build": "webpack --mode production && node tools/build-plain-amd.js && node tools/build-styles.js",
+    "dev": "webpack --mode development && node tools/build-plain-amd.js && node tools/build-styles.js",
     "watch": "webpack --mode development --watch",
     "check": "python tests/check_fork.py"
   },

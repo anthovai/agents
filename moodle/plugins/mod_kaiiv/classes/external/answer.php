@@ -73,8 +73,13 @@ class answer extends external_api {
         $interaction = $DB->get_record('kaiiv_interaction',
             ['id' => $interactionid, 'kaiivid' => $cm->instance], 'id', MUST_EXIST);
 
+        // Decoded to objects, not associative arrays. With `true`, PHP turns
+        // {"0": "a", "1": "b"} — the shape a gap answer has — into an array
+        // with integer keys, and json_encode then sends it on as ["a", "b"].
+        // The shape of an answer is the question type's business, so this
+        // layer carries it through as it arrived.
         $verdict = \mod_kaiiv\responses::answer((int) $interaction->id,
-            (int) $USER->id, json_decode($response, true));
+            (int) $USER->id, json_decode($response));
 
         if (empty($verdict['ok'])) {
             // Reported as a failure the player can show, not thrown. An

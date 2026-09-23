@@ -420,7 +420,17 @@ var Dialog = function($container) {
     EventDispatcher.call(this);
     var self = this;
 
-    var $overlay = $('<div>', {'class': 'kaiiv-dialog-overlay', 'hidden': true});
+    // The overlay carries upstream's class as well as ours, and the panel sits
+    // inside it rather than beside it. Both are the fork's expectations, not
+    // a preference: it finds the dialog by '.h5p-dialog-wrapper', and when a
+    // dialog opens it makes everything on the player untabbable except what
+    // is inside that element. With no such element $.contains() was handed
+    // undefined and threw, and with the panel outside it the dialog's own
+    // buttons would be the ones taken out of the tab order.
+    var $overlay = $('<div>', {
+        'class': 'h5p-dialog-wrapper kaiiv-dialog-overlay',
+        'hidden': true,
+    });
     var $dialog = $('<div>', {
         'class': 'kaiiv-dialog',
         'role': 'dialog',
@@ -435,7 +445,8 @@ var Dialog = function($container) {
         'html': '&times;',
     }).appendTo($dialog);
 
-    $container.append($overlay, $dialog);
+    $overlay.append($dialog);
+    $container.append($overlay);
 
     $close.on('click', function() {
         self.close();
@@ -446,6 +457,9 @@ var Dialog = function($container) {
 
     self.$inner = $inner;
     self.$dialog = $dialog;
+    // The wrapper — overlay and frame together — which the toolbar hands out
+    // as $dialogContainer.
+    self.$wrapper = $overlay;
 
     /**
      * @param {jQuery} $content
@@ -489,7 +503,11 @@ var Dialog = function($container) {
         $overlay.prop('hidden', false);
     };
     self.closeOverlay = function() {
-        $overlay.prop('hidden', true);
+        // The overlay is also the dialog's frame now, so it only goes when
+        // the dialog is not using it.
+        if ($dialog.prop('hidden')) {
+            $overlay.prop('hidden', true);
+        }
     };
     self.disableOverlay = function() {
         $overlay.addClass('kaiiv-dialog-overlay-disabled');
@@ -541,6 +559,15 @@ var DragNBar = function(buttons, $element, $container) {
     var self = this;
 
     self.dialog = new Dialog($container || $element);
+
+    // Read by the fork when a dialog closes: it waits for the container's
+    // transitionend to reset an image's size. Ours has no transition, so the
+    // handler it attaches never runs — which is the right outcome, since the
+    // sizes it would be undoing were never set — but the container has to be
+    // there to attach to. Its absence threw inside the close handler, which
+    // left the fork halfway through closing the image and unable to open the
+    // link that came after it.
+    self.$dialogContainer = self.dialog.$wrapper;
 
     // Read by the fork rather than called. Declared with their upstream
     // starting values so that the branches testing them take the same side
