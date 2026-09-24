@@ -23,3 +23,6 @@ handoff
 .env.bak
 deploy/.env
 deploy/digitalocean/.env
+kaiiv-player/node_modules
+kaiiv-player/examples/server/data.json
+kaiiv-player/examples/server/media/*.mp4

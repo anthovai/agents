@@ -57,3 +57,9 @@ reports/kaiiv-*.png
 # Customer packages built by moodle/plugins/mod_kaiiv/tools/package.py.
 # Built from the repository on demand; the repository is the record.
 dist/
+kaiiv-player/node_modules/
+kaiiv-player/examples/server/data.json
+kaiiv-player/examples/server/data.json.tmp
+kaiiv-player/examples/server/media/*.mp4
+# The player's build is committed: a customer loading it has no node.
+!kaiiv-player/dist/
