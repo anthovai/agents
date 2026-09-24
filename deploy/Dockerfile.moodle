@@ -63,6 +63,10 @@ RUN curl -fsSL "$MOODLE_TARBALL" -o /tmp/moodle.tgz \
 COPY moodle/plugins/local_kaiproctor /var/www/html/public/local/kaiproctor
 COPY moodle/plugins/quizaccess_kaiproctor /var/www/html/public/mod/quiz/accessrule/kaiproctor
 COPY moodle/plugins/mod_kaivideo /var/www/html/public/mod/kaivideo
+# Built output only reaches the server: amd/build and styles.css are
+# committed, and .dockerignore keeps node_modules and the test helpers that
+# delete learner records out of the image.
+COPY moodle/plugins/mod_kaiiv /var/www/html/public/mod/kaiiv
 
 COPY docker/moodle-entrypoint.sh /usr/local/bin/moodle-entrypoint
 RUN chmod +x /usr/local/bin/moodle-entrypoint

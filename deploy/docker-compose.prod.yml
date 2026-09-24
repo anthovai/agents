@@ -79,6 +79,34 @@ services:
     expose:
       - "9100"
 
+  # The interactive video engine mod_kaiiv marks answers with. Holds nothing —
+  # no volume, no database — so it can be restarted or rebuilt at any time
+  # without losing a single answer; the record is Moodle's.
+  #
+  # Not optional the way ai-service is. Without it every kaiiv activity shows
+  # "the engine could not be reached" instead of the video, on purpose: a
+  # video that played with its questions silently missing would let a whole
+  # cohort finish an assessment nobody assessed.
+  kaiiv-service:
+    build:
+      context: ../kaiiv-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # The same shared secret the other services use; Moodle sends it from
+      # local_kaiproctor's apikey setting.
+      KAIIV_API_KEY: ${PROCTOR_API_KEY:?set PROCTOR_API_KEY}
+    # Exposed on the compose network only. A browser that could reach this
+    # could ask it to mark things, and marking is the one thing a browser must
+    # never ask for directly.
+    expose:
+      - "9200"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:9200/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   moodle:
     build:
       context: ..
@@ -88,6 +116,8 @@ services:
       db:
         condition: service_healthy
       face-service:
+        condition: service_started
+      kaiiv-service:
         condition: service_started
     environment:
       # Only this container installs and upgrades; see docker/moodle-entrypoint.sh.

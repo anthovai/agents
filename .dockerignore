@@ -1,0 +1,25 @@
+# What must never reach a server image.
+#
+# deploy/Dockerfile.moodle copies whole plugin directories, and the build
+# context is the repository root, so anything below that is not listed here
+# goes into the image.
+
+# The interactive video build toolchain. amd/build and styles.css are what the
+# plugin serves; the ~200 MB that produced them are not needed on a server.
+moodle/plugins/mod_kaiiv/node_modules
+
+# Deletes one learner's answers and position. CLI only, and a tool for the
+# browser tests — a server has no reason to carry a script that removes
+# learner records, however well it guards itself.
+moodle/plugins/mod_kaiiv/tests/reset_learner.php
+
+# Local state that is never part of a build.
+.venv
+.pytest_cache
+**/__pycache__
+reports
+handoff
+.env
+.env.bak
+deploy/.env
+deploy/digitalocean/.env
