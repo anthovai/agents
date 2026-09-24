@@ -22,6 +22,10 @@
     }}
     <div class="alert alert-danger" data-region="enginefailed">
         {{#str}}error:enginedown, mod_kaiiv{{/str}}
+        {{! Only filled in for teachers and administrators; see view.php. }}
+        {{#enginereason}}
+        <div class="small mt-2" data-region="enginereason">{{enginereason}}</div>
+        {{/enginereason}}
     </div>
     {{/enginefailed}}
 

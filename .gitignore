@@ -53,3 +53,7 @@ moodle/plugins/mod_kaiiv/node_modules/
 # Screenshots the interactive video browser check writes. The script is
 # tracked; what it photographs is regenerated on every run.
 reports/kaiiv-*.png
+
+# Customer packages built by moodle/plugins/mod_kaiiv/tools/package.py.
+# Built from the repository on demand; the repository is the record.
+dist/

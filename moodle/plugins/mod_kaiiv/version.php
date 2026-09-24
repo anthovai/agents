@@ -16,12 +16,13 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_kaiiv';
-$plugin->version   = 2026091900;
+$plugin->version   = 2026092400;
 $plugin->requires  = 2024100700; // Moodle 4.5 LTS.
-$plugin->dependencies = [
-    // Same arrangement as mod_kaivideo: monitoring is optional at runtime, but
-    // the adapter that watches this player lives over there.
-    'local_kaiproctor' => 2026081008,
-];
-$plugin->maturity  = MATURITY_ALPHA;
-$plugin->release   = '0.1.0-dev';
+// No dependencies, deliberately. This activity is installed on customers' own
+// Moodle sites, most of which will not carry the proctoring stack, and it used
+// to refuse to install without local_kaiproctor. It needs only the engine,
+// which it is pointed at from its own settings page. When local_kaiproctor is
+// present its engine address and key are read as well, and it can monitor
+// these activities like any other video — but neither is required.
+$plugin->maturity  = MATURITY_BETA;
+$plugin->release   = '0.2.0';

@@ -50,19 +50,27 @@ class engine {
      * @return string
      */
     protected static function base_url(): string {
-        // Read from the proctoring plugin's settings rather than our own.
-        // The engine is part of the same deployment as the face and AI
-        // services, and an administrator who has to find three separate
-        // settings pages to point a stack at itself will get one of them
-        // wrong.
-        $url = get_config('local_kaiproctor', 'kaiivserviceurl');
-        if ($url === false || trim((string) $url) === '') {
-            // The compose service name. Correct for every deployment that
-            // uses our stack, which is all of them until somebody splits the
-            // services across hosts — and that somebody will set the setting.
-            return 'http://kaiiv-service:9200';
+        // Three places, in order.
+        //
+        // This plugin's own setting, so that a Moodle which has nothing else
+        // of ours — a customer's existing site with the activity added to it
+        // — can be pointed at the engine without installing anything more.
+        //
+        // Then the proctoring plugin's, where the address lives when this is
+        // part of the full stack: an administrator who has to find three
+        // settings pages to point one deployment at itself gets one of them
+        // wrong, so ours is left empty there and theirs is read.
+        //
+        // Then the compose service name, correct for every deployment of our
+        // own stack until somebody splits the services across hosts — and
+        // that somebody will set one of the two settings above.
+        foreach ([['mod_kaiiv', 'engineurl'], ['local_kaiproctor', 'kaiivserviceurl']] as [$component, $name]) {
+            $url = trim((string) get_config($component, $name));
+            if ($url !== '') {
+                return rtrim($url, '/');
+            }
         }
-        return rtrim(trim((string) $url), '/');
+        return 'http://kaiiv-service:9200';
     }
 
     /**
@@ -244,9 +252,15 @@ class engine {
         $headers = ['Content-Type: application/json'];
 
         // Sent as a header rather than in the body so it never lands in a log
-        // line that recorded the request payload. Same key as the face and AI
-        // services: one internal secret per deployment, not three.
-        $key = trim((string) get_config('local_kaiproctor', 'apikey'));
+        // line that recorded the request payload.
+        //
+        // Our own setting first, for a site that has only this plugin; then
+        // the proctoring plugin's, which on our full stack is the one internal
+        // secret the face, AI and interactive video services all share.
+        $key = trim((string) get_config('mod_kaiiv', 'apikey'));
+        if ($key === '') {
+            $key = trim((string) get_config('local_kaiproctor', 'apikey'));
+        }
         if ($key !== '') {
             $headers[] = 'X-Proctor-Key: ' . $key;
         }

@@ -48,10 +48,23 @@ $timeline = \mod_kaiiv\timeline::for_player($activity, (int) $USER->id);
 $enginefailed = empty($timeline['ok']);
 $items = $enginefailed ? [] : $timeline['items'];
 
+$enginereason = '';
 if ($enginefailed) {
     $reason = (string) ($timeline['error'] ?? 'unknown');
     debugging('kaiiv: engine unavailable on cmid ' . $cmid . ': ' . $reason
         . ' ' . (string) ($timeline['detail'] ?? ''), DEBUG_NORMAL);
+
+    // Why, for the people who can do something about it. A learner sees the
+    // same sentence whatever went wrong — they cannot fix any of it — but a
+    // teacher or administrator told only "could not be reached" when the real
+    // cause is a mismatched key goes and checks the firewall.
+    if ($canedit || has_capability('moodle/site:config', context_system::instance())) {
+        $known = ['bad_key' => 'error:badkey', 'not_configured' => 'error:notconfigured'];
+        $enginereason = isset($known[$reason])
+            ? get_string($known[$reason], 'mod_kaiiv')
+            : get_string('error:enginereason', 'mod_kaiiv', s($reason . ': '
+                . (string) ($timeline['detail'] ?? '')));
+    }
 }
 
 // The kind, in words, for the marker a screen reader reads out.
@@ -105,6 +118,7 @@ echo $OUTPUT->render_from_template('mod_kaiiv/player', [
     'questioncount' => count(array_filter($items,
         static fn($item) => !empty($item['graded']))),
     'enginefailed' => $enginefailed,
+    'enginereason' => $enginereason,
     'canedit' => $canedit,
     'editurl' => (new moodle_url('/mod/kaiiv/edit.php', ['cmid' => $cm->id]))->out(false),
     'nointeractions' => !$enginefailed && empty($items),

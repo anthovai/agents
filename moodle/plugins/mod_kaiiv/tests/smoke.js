@@ -144,7 +144,9 @@ const STUBS = {
             requests.map((one) => 'str:' + one.key)),
     },
     'core/notification': {exception: () => {}},
-    'local_kaiproctor/beacon': {send: () => true},
+    // No local_kaiproctor module here, on purpose: mod_kaiiv installs on a
+    // Moodle that has none of our other plugins, and the loader below fails
+    // loudly if the bundle ever asks for one again.
     // Moodle loads the real jQuery UI; here the one method the fork reaches
     // for is installed on the same $.fn, in setUp below. Stubbed rather than
     // required, because jQuery UI is not ours to test — what is being checked

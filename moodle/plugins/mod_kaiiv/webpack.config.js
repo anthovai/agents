@@ -65,11 +65,6 @@ module.exports = (env, argv) => ({
         'core/ajax': 'core/ajax',
         'core/str': 'core/str',
         'core/notification': 'core/notification',
-        // The proctoring plugin's beacon. Shared rather than copied: two
-        // callers need a web service call that outlives the page, and the
-        // shape of Moodle's AJAX endpoint is exactly the detail that gets
-        // fixed in one copy and not the other.
-        'local_kaiproctor/beacon': 'local_kaiproctor/beacon',
         // Ours, but not bundled: it makes conditional runtime require() calls
         // that a bundler would resolve eagerly. See amd/src/h5pcompat.js.
         'mod_kaiiv/backend': 'mod_kaiiv/backend',

@@ -152,6 +152,7 @@ $string['interactionword'] = 'Interaction';
 // Named rather than generic, because every one of these means something
 // different to whoever has to fix it, and "something went wrong" sends a
 // teacher to us instead of to the setting they can change themselves.
+$string['error:enginereason'] = 'For teachers and administrators: {$a}. Check the engine address and key under Site administration → Plugins → Activity modules → Interactive video (KAISER).';
 $string['error:notconfigured'] = 'The interactive video engine has no address configured. An administrator needs to set it before this activity can be used.';
 $string['error:badkey'] = 'The interactive video engine rejected our key. The shared secret here and the one on the engine do not match.';
 $string['error:enginedown'] = 'The interactive video engine could not be reached, so the questions on this video cannot be shown. Nothing has been lost — reload the page once it is back.';
@@ -216,3 +217,9 @@ $string['privacy:metadata:filepurpose'] = 'Videos uploaded to an interactive vid
 // when that somewhere keeps nothing.
 $string['privacy:metadata:kaiiv_engine'] = 'The interactive video engine, which marks answers. It runs inside this deployment and is not reachable from the internet.';
 $string['privacy:metadata:kaiiv_engine:response'] = 'What the learner answered, sent to be marked. The engine stores nothing: it answers and forgets.';
+
+// ---- site settings --------------------------------------------------------
+$string['settings:engineurl'] = 'Engine address';
+$string['settings:engineurl_desc'] = 'Where the interactive video engine (kaiiv-service) runs, for example http://10.0.0.5:9200. It marks every answer, so the activity cannot run without it. Leave empty if KAISER Proctor is installed on this site: its setting is used instead.';
+$string['settings:apikey'] = 'Engine key';
+$string['settings:apikey_desc'] = 'The shared secret the engine was started with (KAIIV_API_KEY). Sent as the X-Proctor-Key header on every call. Leave empty if KAISER Proctor is installed on this site: its key is used instead.';

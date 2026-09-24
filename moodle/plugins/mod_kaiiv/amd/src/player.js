@@ -29,7 +29,6 @@ import {register as registerInteractions} from './interactions';
 import $ from 'jquery';
 import Ajax from 'core/ajax';
 import Log from 'core/log';
-import Beacon from 'local_kaiproctor/beacon';
 
 // A named import, and the difference is not stylistic.
 //
@@ -56,6 +55,34 @@ const H5P = window.H5P;
 // tests/check_fork.py fails the build if it stops happening.
 H5P.InteractiveVideo = InteractiveVideo;
 H5P.InteractiveVideoInteraction = Interaction;
+
+/**
+ * A web service call that outlives the page.
+ *
+ * An ordinary request issued from pagehide is cancelled with the document;
+ * sendBeacon hands it to the browser to deliver afterwards, with no response
+ * to read. local_kaiproctor has the same thing, and this used to import it —
+ * which made this plugin impossible to install on a Moodle that did not also
+ * carry the whole proctoring stack. The ten lines are repeated instead.
+ *
+ * @param {String} methodname
+ * @param {Object} args
+ * @returns {Boolean} whether the browser accepted it for delivery
+ */
+const beacon = (methodname, args) => {
+    if (!navigator.sendBeacon || !window.M || !window.M.cfg) {
+        return false;
+    }
+    const url = window.M.cfg.wwwroot + '/lib/ajax/service.php?sesskey='
+        + encodeURIComponent(window.M.cfg.sesskey)
+        + '&info=' + encodeURIComponent(methodname);
+    const body = JSON.stringify([{index: 0, methodname: methodname, args: args}]);
+    try {
+        return navigator.sendBeacon(url, new Blob([body], {type: 'application/json'}));
+    } catch (error) {
+        return false;
+    }
+};
 
 /** How often the playhead position is sent while playing. */
 const REPORT_EVERY_MS = 15000;
@@ -445,7 +472,7 @@ class Player {
         };
         this.lastReported = Date.now();
 
-        if (leaving && Beacon.send('mod_kaiiv_record_progress', args)) {
+        if (leaving && beacon('mod_kaiiv_record_progress', args)) {
             return;
         }
 

@@ -14,7 +14,13 @@ class monitored {
     /** Module types this plugin knows how to watch. */
     // kaivideo is ours and leads the list: its player is a plain <video>
     // element, which the attention monitor drives with no adapter at all.
-    const SUPPORTED = ['kaivideo', 'h5pactivity', 'page', 'resource', 'url'];
+    //
+    // kaiiv is the same kind of player for the same reason — it was forked out
+    // of its iframe precisely so that this could watch it — and was missing
+    // from this list, which made every kaiiv activity impossible to monitor
+    // however it was configured. Its backend publishes window.KAIVIDEO just as
+    // kaivideo's does, so video_adapter.js needs nothing new.
+    const SUPPORTED = ['kaivideo', 'kaiiv', 'h5pactivity', 'page', 'resource', 'url'];
 
     public static function is_monitored(int $cmid): bool {
         global $DB;
