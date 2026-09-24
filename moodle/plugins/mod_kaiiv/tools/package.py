@@ -37,6 +37,9 @@ DIST = REPO / "dist"
 PLUGIN_EXCLUDE = [
     "node_modules/",
     "tests/reset_learner.php",
+    # Screenshots the browser tests leave behind when run from this folder.
+    "reports/",
+    "__pycache__/",
 ]
 ENGINE_EXCLUDE = ["__pycache__/", ".pytest_cache/"]
 
@@ -65,12 +68,17 @@ def newest(paths) -> float:
 
 
 def check_built_output_is_current() -> None:
-    sources = list((PLUGIN / "amd/src").rglob("*.js"))
-    built = [PLUGIN / "amd/build/player.min.js", PLUGIN / "amd/build/backend.min.js"]
-    if not all(p.exists() for p in built):
-        problems.append("amd/build is incomplete — run npm run build")
-    elif min(p.stat().st_mtime for p in built) + 1 < newest(sources):
-        problems.append("amd/build is older than amd/src — run npm run build")
+    # Each built file against its own sources. backend.js is copied on its own
+    # and is an external of the bundle, so a change to it leaves the bundle's
+    # content — and webpack leaves an unchanged file unwritten — untouched.
+    backend = PLUGIN / "amd/src/backend.js"
+    bundled = [p for p in (PLUGIN / "amd/src").rglob("*.js") if p != backend]
+    for built, sources in (("player.min.js", bundled), ("backend.min.js", [backend])):
+        path = PLUGIN / "amd/build" / built
+        if not path.exists():
+            problems.append(f"amd/build/{built} is missing — run npm run build")
+        elif path.stat().st_mtime + 1 < newest(sources):
+            problems.append(f"amd/build/{built} is older than its source — run npm run build")
 
     css = PLUGIN / "styles.css"
     if not css.exists():

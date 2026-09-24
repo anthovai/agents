@@ -43,6 +43,7 @@ class mod_kaiiv_edit_form extends moodleform {
         // one that asks grows a type when the engine does.
         $mform->addElement('select', 'type', get_string('type', 'mod_kaiiv'), $types);
         $mform->setDefault('type', 'choice');
+        $othertypes = array_values(array_diff(array_keys($types), self::OPTION_TYPES));
 
         $mform->addElement('text', 'label', get_string('label', 'mod_kaiiv'),
             ['size' => 40]);
@@ -75,9 +76,10 @@ class mod_kaiiv_edit_form extends moodleform {
                 ' ', false);
             $mform->setType('option' . $index, PARAM_TEXT);
 
-            foreach (self::OPTION_TYPES as $type) {
-                $mform->hideIf('optiongroup' . $index, 'type', 'neq', $type);
-            }
+            // One 'in' rule over every other type, not a 'neq' rule per option
+            // type: hideIf rules are OR'ed, so "neq choice" and "neq
+            // multichoice" together hide the options whatever is chosen.
+            $mform->hideIf('optiongroup' . $index, 'type', 'in', $othertypes);
         }
         $mform->addHelpButton('optiongroup0', 'authored:options', 'mod_kaiiv');
 

@@ -263,6 +263,41 @@ define([], function() {
      * @param {String} url the .m3u8
      * @return {Promise}
      */
+    /**
+     * Wait until the element knows how long the video is.
+     *
+     * The shim announces "loaded" the moment the backend exists, and the fork
+     * reads the duration then — to size the seekbar and to place every
+     * interaction on it. Announced before the metadata has arrived, it reads
+     * 0, builds a zero-length timeline, and no question is ever due: the
+     * video stops at the first one with nothing on the screen.
+     *
+     * Invisible wherever the file is already in the browser's cache, which is
+     * every machine the player was developed on, and certain on a learner's
+     * first visit.
+     *
+     * An element that fails to load is let through as it always was; the
+     * browser's own error is the more useful report than a promise that
+     * never settles.
+     *
+     * @param {HTMLVideoElement} element
+     * @return {Promise<HTMLVideoElement>}
+     */
+    var whenMetadata = function(element) {
+        if (!element || element.readyState >= 1) {
+            return Promise.resolve(element);
+        }
+        return new Promise(function(resolve) {
+            var done = function() {
+                element.removeEventListener('loadedmetadata', done);
+                element.removeEventListener('error', done);
+                resolve(element);
+            };
+            element.addEventListener('loadedmetadata', done);
+            element.addEventListener('error', done);
+        });
+    };
+
     var attachStream = function(element, url) {
         var native = element.canPlayType('application/vnd.apple.mpegurl');
         if (native === 'probably' || native === 'maybe') {
@@ -389,7 +424,7 @@ define([], function() {
 
             if (config.provider === 'hls') {
                 var element = root.querySelector('[data-region="video"]');
-                return attachStream(element, config.streamurl).then(function() {
+                return attachStream(element, config.streamurl).then(whenMetadata).then(function() {
                     // A file backend over it, deliberately: once the stream is
                     // attached there is nothing left that is HLS-specific, and
                     // a separate wrapper would be a second copy of the same
@@ -434,8 +469,10 @@ define([], function() {
             }
 
             if (config.provider !== 'youtube') {
-                return Promise.resolve(published(
-                    new FileBackend(root.querySelector('[data-region="video"]'))));
+                return whenMetadata(root.querySelector('[data-region="video"]'))
+                    .then(function(element) {
+                        return published(new FileBackend(element));
+                    });
             }
 
             return loadApi().then(function(YT) {
