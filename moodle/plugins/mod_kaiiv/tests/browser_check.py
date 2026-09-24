@@ -16,12 +16,13 @@ Standalone rather than part of the pytest suite next door, because that suite
 brings the whole stack up and reseeds it. This one runs against a stack that
 is already up, which is what makes it usable while developing.
 
-    python moodle/plugins/mod_kaiiv/tests/browser_check.py <cmid> [base-url]
+    KAIIV_LEARNER_PASSWORD=... python moodle/plugins/mod_kaiiv/tests/browser_check.py <cmid> [base-url]
 
 The learner must have accepted the site policy, or every page redirects to it.
 """
 from __future__ import annotations
 
+import os
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -39,8 +40,13 @@ except Exception:
 BASE = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8099"
 CMID = sys.argv[1] if len(sys.argv) > 1 else "7"
 
-USERNAME = "learner"
-PASSWORD = "Learn!2345"
+# The test learner's sign-in, from the environment rather than written here,
+# because this file is published and a password in it would be a password on
+# every site that ever used the same seed.
+USERNAME = os.environ.get("KAIIV_LEARNER_USER", "learner")
+PASSWORD = os.environ.get("KAIIV_LEARNER_PASSWORD", "")
+if not PASSWORD:
+    sys.exit("set KAIIV_LEARNER_PASSWORD to the test learner's password")
 
 # The words a learner would be looking for, and that appear in no Moodle
 # string, no Bootstrap class and no library — so finding one in the page means

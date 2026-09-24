@@ -12,7 +12,7 @@ server said correct. Then it presses the card's own Continue, and checks the
 video carries on.
 
     php mod/kaiiv/tests/reset_learner.php <cmid> learner   (in the container)
-    python moodle/plugins/mod_kaiiv/tests/browser_types.py <cmid> [base-url]
+    KAIIV_LEARNER_PASSWORD=... python moodle/plugins/mod_kaiiv/tests/browser_types.py <cmid> [base-url]
 
 The reset matters: an activity the learner has already answered does not ask
 again, which is right for them and useless for this.
@@ -23,6 +23,7 @@ the suite checks.
 """
 from __future__ import annotations
 
+import os
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -35,6 +36,10 @@ except Exception:
 
 CMID = sys.argv[1] if len(sys.argv) > 1 else "7"
 BASE = sys.argv[2] if len(sys.argv) > 2 else "http://localhost:8099"
+# From the environment; see browser_check.py.
+PASSWORD = os.environ.get("KAIIV_LEARNER_PASSWORD", "")
+if not PASSWORD:
+    sys.exit("set KAIIV_LEARNER_PASSWORD to the test learner's password")
 
 problems: list[str] = []
 
@@ -340,7 +345,7 @@ def main() -> int:
 
         page.goto(f"{BASE}/login/index.php")
         page.fill("#username", "learner")
-        page.fill("#password", "Learn!2345")
+        page.fill("#password", PASSWORD)
         page.click("#loginbtn")
         page.wait_for_load_state("networkidle")
 
