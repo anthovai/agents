@@ -169,7 +169,7 @@ def request(payload: Any) -> dict[str, Any]:
             raise ContractError(f"{where}.{unknown[0]}", "is not part of the contract")
 
         source_id = source.get("source_id")
-        if not isinstance(source_id, str) or not _ID.match(source_id):
+        if not isinstance(source_id, str) or not _ID.fullmatch(source_id):
             raise ContractError(f"{where}.source_id",
                                 "must be 1-100 letters, digits or . _ : / -")
         if source_id in seen:
@@ -218,7 +218,7 @@ def _ref(value: Any, path: str) -> str:
     """
     if value is None or value == "":
         return ""
-    if not isinstance(value, str) or not _REF.match(value):
+    if not isinstance(value, str) or not _REF.fullmatch(value):
         raise ContractError(path, "must be 1-200 letters, digits or . _ : / @ -")
     return value
 

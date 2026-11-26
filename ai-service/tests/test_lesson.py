@@ -329,7 +329,22 @@ def test_the_providers_own_words_are_not_returned(client, model, caplog):
         response = post(client, a_request())
     assert response.status_code == 502
     assert "sk-live" not in response.text and "org-secret" not in response.text
-    assert "sk-live" in " ".join(r.getMessage() for r in caplog.records)
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    # The failure is logged for diagnosis, with the key taken out of it.
+    assert "invalid api key" in logged and "sk-live" not in logged
+
+
+@pytest.mark.parametrize("field", ["user_ref", "course_ref"])
+def test_a_trailing_newline_is_not_an_identifier(client, field):
+    assert post(client, a_request(**{field: "u1\n"})).status_code == 422
+
+
+def test_a_request_id_with_a_trailing_newline_is_replaced(client, model):
+    model(GOOD)
+    response = post(client, a_request(), **{"X-Request-Id": "abc"})
+    assert response.json()["request_id"] == "abc"
+    from app.main import _REQUEST_ID
+    assert not _REQUEST_ID.fullmatch("abc\n")
 
 
 def test_an_oversized_body_is_refused_before_it_is_read(client):

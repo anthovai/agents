@@ -343,7 +343,7 @@ _REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
 
 def _request_id(request: Request) -> str:
     given = request.headers.get("x-request-id", "")
-    return given if _REQUEST_ID.match(given) else uuid.uuid4().hex
+    return given if _REQUEST_ID.fullmatch(given) else uuid.uuid4().hex
 
 
 def _v2_failed(code: str, message: str, status: int, request_id: str) -> JSONResponse:
@@ -392,6 +392,19 @@ _LLM_MESSAGES = {
 }
 
 _MARKERS = re.compile(r"\[\d{1,2}\]")
+
+# Credential-shaped text a provider may echo back in an error ("invalid api key
+# sk-..."). The message is worth logging for diagnosis; the key in it is not.
+_SECRETS = re.compile(
+    r"(?i)(sk|pk|rk|ak)-[A-Za-z0-9_-]{6,}"
+    r"|bearer\s+[A-Za-z0-9._~+/=-]+"
+    r"|(api[_-]?key|token|secret|password)\s*[:=]\s*\S+"
+    r"|\?[^\s]*=[^\s]*"
+    r"|[A-Za-z0-9_-]{32,}")
+
+
+def _redact(text: str) -> str:
+    return _SECRETS.sub("[redacted]", text).replace("\r", " ").replace("\n", " ")
 
 
 @app.post("/v2/lesson/tasks", response_model=None)
@@ -469,8 +482,8 @@ async def lesson_task(request: Request) -> JSONResponse:
         # The provider's own message stays here. It names hosts, model names and
         # account details that are the operator's business, not the caller's;
         # the caller gets the code and the request id to quote to us.
-        log.warning("lesson request=%s model failure %s: %r", request_id, error.code,
-                    error.message[:400])
+        log.warning("lesson request=%s model failure %s status=%s: %r", request_id, error.code,
+                    error.status, _redact(error.message)[:400])
         audit(code)
         return _v2_failed(code, _LLM_MESSAGES[code], status, request_id)
 
