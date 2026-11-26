@@ -97,7 +97,15 @@ LESSON_MAX_TOKENS = int(os.environ.get("AI_LESSON_MAX_TOKENS", 4000))
 LESSON_TIMEOUT = {
     "qa": min(TIMEOUT, float(os.environ.get("AI_LESSON_QA_TIMEOUT", 120))),
     "summary": TIMEOUT,
+    "review_set": TIMEOUT,
+    "practice_questions": TIMEOUT,
+    "lesson_plan": TIMEOUT,
 }
+
+# Per key, for the /v2 endpoints. In memory and per process: run one worker,
+# or put the limit at the reverse proxy as well.
+RATE_PER_MINUTE = int(os.environ.get("AI_RATE_PER_MINUTE", 30))
+MAX_CONCURRENT = int(os.environ.get("AI_MAX_CONCURRENT", 4))
 
 # The whole request body, checked before it is parsed: twenty sources of
 # twenty thousand characters is under 2 MB even in Thai UTF-8.

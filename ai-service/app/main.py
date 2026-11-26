@@ -372,9 +372,64 @@ async def v2_envelope(request: Request, call_next):
                           f"the request body is over {config.MAX_BODY_BYTES} bytes", 413,
                           request_id)
     request.state.request_id = request_id
-    response = await call_next(request)
+    if request.method != "POST":
+        response = await call_next(request)
+        response.headers["X-Request-Id"] = request_id
+        return response
+
+    wait = limiter.admit()
+    if wait:
+        failed = _v2_failed("rate_limited",
+                            f"more than {config.RATE_PER_MINUTE} requests a minute or "
+                            f"{config.MAX_CONCURRENT} at once", 429, request_id)
+        failed.headers["Retry-After"] = str(wait)
+        return failed
+    try:
+        response = await call_next(request)
+    finally:
+        limiter.release()
     response.headers["X-Request-Id"] = request_id
     return response
+
+
+class Limiter:
+    """Requests a minute and requests at once, for the one key there is.
+
+    A sliding minute rather than a fixed one, so a burst at 59 seconds and
+    another at 61 cannot pass twice the limit. Every model call costs money and
+    takes a slot the provider limits too; this is what keeps one integration
+    with a loop in it from spending both.
+    """
+
+    def __init__(self) -> None:
+        import threading
+        self._lock = threading.Lock()
+        self._times: list[float] = []
+        self._running = 0
+
+    def admit(self) -> int:
+        """0 if admitted, else the seconds to wait before trying again."""
+        now = time.monotonic()
+        with self._lock:
+            self._times = [t for t in self._times if t > now - 60]
+            if len(self._times) >= config.RATE_PER_MINUTE:
+                return max(1, int(self._times[0] + 60 - now) + 1)
+            if self._running >= config.MAX_CONCURRENT:
+                return 5
+            self._times.append(now)
+            self._running += 1
+            return 0
+
+    def release(self) -> None:
+        with self._lock:
+            self._running = max(0, self._running - 1)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._times, self._running = [], 0
+
+
+limiter = Limiter()
 
 
 @app.get("/v2/openapi.json")
@@ -439,7 +494,7 @@ async def lesson_task(request: Request) -> JSONResponse:
         return _v2_failed("invalid_payload", str(error), 422, request_id)
 
     material, tag = lesson.material(task)
-    system = (prompts.LESSON_QA if task["task"] == "qa" else prompts.LESSON_SUMMARY).format(
+    system = prompts.LESSON_TASKS[task["task"]].format(
         tag=tag, language=prompts.LANGUAGE_NAMES[task["language"]])
     allowed = lesson.disclosed(task)
     spend = llm.budget(config.LESSON_TIMEOUT[task["task"]])
@@ -461,9 +516,14 @@ async def lesson_task(request: Request) -> JSONResponse:
                                 spend.remaining(), config.LESSON_MAX_TOKENS, json_mode=True))
             verified, fault = lesson.check(lesson.parse(content), task)
             if verified:
-                prose = _MARKERS.sub(" ", verified["answer"] + " " + verified.get("missing", ""))
+                # Every piece of text the model wrote that a user will read:
+                # an answer, what is missing, each question, choice and
+                # explanation, each activity.
+                prose = _MARKERS.sub(" ", " \n ".join(verified["_prose"]))
+                # Wrong choices of a question are checked for links only.
+                everything = prose + " \n " + " \n ".join(verified.get("_distractors", []))
                 figures = guard.unsupported_numbers(prose, allowed)
-                links = [link for link in guard.links_in(prose) if link not in allowed]
+                links = [link for link in guard.links_in(everything) if link not in allowed]
                 if figures:
                     verified, fault = None, ("the answer contains figures that are not in the "
                                              "material: " + ", ".join(figures) + ". Use only "
@@ -493,6 +553,8 @@ async def lesson_task(request: Request) -> JSONResponse:
                           "the model's answer failed a check and was not returned: " + fault,
                           502, request_id)
 
+    verified.pop("_prose", None)
+    verified.pop("_distractors", None)
     audit(verified["status"])
     return JSONResponse(headers={"X-Request-Id": request_id}, content={
         "ok": True,

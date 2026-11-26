@@ -107,25 +107,94 @@ the missing part says. Use what it does contain.
 
 Write in {language}.
 
-Reply with ONE JSON object and nothing else:
+"""
+
+# How every reply cites the material. Shared, because the code that checks
+# citations is shared.
+_CITATIONS = """
+Every citation is checked:
+  - "source_id" is only the value of the source's id attribute;
+  - "quote" is a complete clause or sentence, copied word for word from that
+    source, that shows the statement is true. Copy it in the source's own
+    language, untranslated, even when you write everything else in another;
+  - every [n] and every number in "refs" must be the "ref" of a citation.
+Do not write web addresses that are not in the material.
+"""
+
+_CITATION_LIST = """  "citations": [
+    {{"ref": 1, "source_id": "<id>", "quote": "<a complete clause copied exactly from that source>"}}
+  ]"""
+
+_ANSWER_FORMAT = """Reply with ONE JSON object and nothing else:
 {{
   "status": "answered" or "insufficient",
   "answer": "<text, with [1], [2] after each statement taken from the material>",
-  "citations": [
-    {{"ref": 1, "source_id": "<only the value of the source's id attribute>", "quote": "<a complete clause or sentence, copied exactly from that source, that shows the statement is true>"}}
-  ],
+""" + _CITATION_LIST + """,
   "missing": "<only when insufficient: what the material lacks>"
 }}
+""" + _CITATIONS
 
-Every [n] in the answer must have a citation with that ref. A quote must be
-copied word for word from the source it names — it is checked. Do not write
-web addresses that are not in the material.
+_INSUFFICIENT_FORMAT = """
+If the material does not contain enough, reply instead with
+{{"status": "insufficient", "answer": "", "missing": "<what the material lacks>"}}
 """
+
+_REVIEW_FORMAT = """Reply with ONE JSON object and nothing else:
+{{
+  "status": "answered",
+  "answer": "<one sentence introducing the review set, or empty>",
+  "items": [
+    {{"point": "<a key point from the material>",
+      "question": "<a question that checks the learner understood that point>",
+      "answer": "<the answer, from the material>",
+      "refs": [1]}}
+  ],
+""" + _CITATION_LIST + """
+}}
+""" + _INSUFFICIENT_FORMAT + _CITATIONS
+
+_PRACTICE_FORMAT = """Reply with ONE JSON object and nothing else:
+{{
+  "status": "answered",
+  "answer": "<one sentence introducing the questions, or empty>",
+  "items": [
+    {{"style": "multiple_choice",
+      "question": "<question>",
+      "choices": ["<3 to 5 choices, exactly one correct>"],
+      "answer_index": <index of the correct choice, counting from 0>,
+      "explanation": "<why it is correct, from the material>",
+      "refs": [1]}},
+    {{"style": "short_answer",
+      "question": "<question>",
+      "answer": "<the expected answer, from the material>",
+      "explanation": "<why, from the material>",
+      "refs": [2]}}
+  ],
+""" + _CITATION_LIST + """
+}}
+Use only the style asked for; "mixed" means use both. Wrong choices must be
+plausible but clearly wrong according to the material.
+""" + _INSUFFICIENT_FORMAT + _CITATIONS
+
+_PLAN_FORMAT = """Reply with ONE JSON object and nothing else:
+{{
+  "status": "answered",
+  "answer": "<one sentence describing the plan>",
+  "items": {{
+    "objectives": [{{"text": "<what learners will be able to do>", "refs": [1]}}],
+    "activities": [{{"title": "<title>", "minutes": <whole minutes>,
+                     "description": "<what happens, based on the material>", "refs": [1]}}],
+    "assessment": [{{"text": "<how learning is checked>", "refs": [1]}}]
+  }},
+""" + _CITATION_LIST + """
+}}
+The activities' minutes must add up to no more than the lesson length given.
+""" + _INSUFFICIENT_FORMAT + _CITATIONS
 
 LESSON_QA = """You answer a learner's question from lesson material. Answer the question
 directly and briefly, then stop.
 
-""" + _LESSON_RULES
+""" + _LESSON_RULES + _ANSWER_FORMAT
 
 LESSON_SUMMARY = """You summarise lesson material for a learner. Write the main points in order, a
 few sentences each, covering the material as a whole. If a focus is given,
@@ -139,9 +208,32 @@ partly supplied; if a source is truncated, say that its summary covers only the
 part supplied. Use status "insufficient" only when there is nothing to
 summarise, or nothing about the focus that was given.
 
-""" + _LESSON_RULES
+""" + _LESSON_RULES + _ANSWER_FORMAT
+
+LESSON_REVIEW = """You write a review set from lesson material: the key points a learner should
+take away, each with a question that checks it and the answer. Cover the most
+important points first. If a focus is given, keep to it.
+
+""" + _LESSON_RULES + _REVIEW_FORMAT
+
+LESSON_PRACTICE = """You write practice questions from lesson material. Every question, every
+correct answer and every explanation must come from the material; a question
+whose answer is not in the material must not be written. If a focus is given,
+keep to it.
+
+""" + _LESSON_RULES + _PRACTICE_FORMAT
+
+LESSON_PLAN = """You draft a lesson plan for a teacher from lesson material: objectives,
+activities in order with their length, and how learning is checked. The
+content of every activity comes from the material. The plan is a draft for a
+teacher to adapt, so keep it practical. If a focus is given, keep to it.
+
+""" + _LESSON_RULES + _PLAN_FORMAT
+
+LESSON_TASKS = {"qa": LESSON_QA, "summary": LESSON_SUMMARY, "review_set": LESSON_REVIEW,
+                "practice_questions": LESSON_PRACTICE, "lesson_plan": LESSON_PLAN}
 
 LANGUAGE_NAMES = {"th": "Thai", "en": "English"}
 
 ALL = {"summarise": SUMMARISE, "check_questions": CHECK_QUESTIONS, "ask": ASK,
-       "lesson_qa": LESSON_QA, "lesson_summary": LESSON_SUMMARY}
+       **{f"lesson_{name}": text for name, text in LESSON_TASKS.items()}}

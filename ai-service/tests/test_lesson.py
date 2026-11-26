@@ -24,6 +24,9 @@ KEY = "test-lesson-key"
 @pytest.fixture(autouse=True)
 def keyed(monkeypatch):
     monkeypatch.setattr(config, "API_KEY", KEY)
+    # One limiter for the process: each test starts with an empty minute.
+    from app.main import limiter
+    limiter.reset()
 
 
 @pytest.fixture
@@ -340,7 +343,7 @@ def test_the_wrong_contract_is_refused(client):
 
 @pytest.mark.parametrize("change, path", [
     ({"surprise": 1}, "surprise"),
-    ({"task": "lesson_plan"}, "task"),
+    ({"task": "essay"}, "task"),
     ({"question": ""}, "question"),
     ({"language": "fr"}, "language"),
 ])

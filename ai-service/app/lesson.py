@@ -38,7 +38,10 @@ from .contract import ContractError
 
 CONTRACT = "2.0"
 
-TASKS = {"qa", "summary"}
+TASKS = {"qa", "summary", "review_set", "practice_questions", "lesson_plan"}
+# The tasks whose result is a list of items rather than one answer.
+ITEM_TASKS = {"review_set", "practice_questions", "lesson_plan"}
+QUESTION_STYLES = {"multiple_choice", "short_answer", "mixed"}
 LANGUAGES = {"th", "en", "auto"}
 LOCATOR_TYPES = {"page", "slide", "time", "none"}
 
@@ -201,9 +204,7 @@ def request(payload: Any) -> dict[str, Any]:
     if total > MAX_TOTAL_TEXT:
         raise TooLarge("sources", f"more than {MAX_TOTAL_TEXT} characters of text in total")
 
-    options = payload.get("options") or {}
-    if not isinstance(options, dict) or set(options) - {"max_items"}:
-        raise ContractError("options", "only max_items is supported")
+    options = _options(payload.get("options"), task)
 
     return {
         "task": task,
@@ -213,7 +214,40 @@ def request(payload: Any) -> dict[str, Any]:
         "user_ref": _ref(payload.get("user_ref"), "user_ref"),
         "course_ref": _ref(payload.get("course_ref"), "course_ref"),
         "sources": out_sources,
+        "options": options,
     }
+
+
+def _options(value: Any, task: str) -> dict[str, Any]:
+    """What each task may be told, with its defaults filled in."""
+    value = value or {}
+    if not isinstance(value, dict):
+        raise ContractError("options", "must be an object")
+    allowed = {"max_items"}
+    if task == "practice_questions":
+        allowed.add("question_style")
+    if task == "lesson_plan":
+        allowed.add("duration_minutes")
+    unknown = sorted(set(value) - allowed)
+    if unknown:
+        raise ContractError(f"options.{unknown[0]}", f"is not an option of {task}")
+
+    def whole(name: str, low: int, high: int, default: int) -> int:
+        number = value.get(name, default)
+        if isinstance(number, bool) or not isinstance(number, int) or not low <= number <= high:
+            raise ContractError(f"options.{name}", f"must be a whole number from {low} to {high}")
+        return number
+
+    out: dict[str, Any] = {"max_items": whole("max_items", 1, 20, 5)}
+    if task == "practice_questions":
+        style = value.get("question_style", "mixed")
+        if style not in QUESTION_STYLES:
+            raise ContractError("options.question_style",
+                                f"must be one of {', '.join(sorted(QUESTION_STYLES))}")
+        out["question_style"] = style
+    if task == "lesson_plan":
+        out["duration_minutes"] = whole("duration_minutes", 10, 480, 60)
+    return out
 
 
 _REF = re.compile(r"^[A-Za-z0-9._:/@-]{1,200}$")
@@ -267,7 +301,14 @@ def material(task: dict[str, Any]) -> tuple[str, str]:
     if task["task"] == "qa":
         parts.append(f"\nQUESTION:\n{task['question']}")
     elif task["question"]:
-        parts.append(f"\nFOCUS OF THE SUMMARY:\n{task['question']}")
+        parts.append(f"\nFOCUS:\n{task['question']}")
+    options = task["options"]
+    if task["task"] in ITEM_TASKS:
+        parts.append(f"\nNUMBER OF ITEMS: at most {options['max_items']}")
+    if task["task"] == "practice_questions":
+        parts.append(f"QUESTION STYLE: {options['question_style']}")
+    if task["task"] == "lesson_plan":
+        parts.append(f"LESSON LENGTH: {options['duration_minutes']} minutes")
     return "\n".join(parts), tag
 
 
@@ -312,9 +353,11 @@ _TAG_ID = re.compile(r'id="([^"]+)"')
 
 
 def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | None, str]:
-    """A verified answer, or None and what was wrong with the reply.
+    """A verified result, or None and what was wrong with the reply.
 
-    The fault is phrased for the model, because it goes into the retry.
+    The fault is phrased for the model, because it goes into the retry. A
+    verified result carries "_prose": every piece of model-written text a user
+    will read, which the endpoint puts through the figure and link checks.
     """
     if reply is None:
         return None, "Your reply was not a JSON object in the required format."
@@ -341,17 +384,56 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
         if not answer:
             answer = (INSUFFICIENT[task["language"]]
                       + (f": {missing}" if missing else ""))
-        return {"status": "insufficient", "answer": answer, "citations": [],
-                "missing": missing}, ""
+        result = {"status": "insufficient", "answer": answer, "citations": [],
+                  "missing": missing, "_prose": [answer, missing]}
+        if task["task"] in ITEM_TASKS:
+            result["items"] = []
+        return result, ""
 
-    if not answer:
-        return None, "answer must not be empty."
+    citations, fault = _citations(reply.get("citations"), task)
+    if citations is None:
+        return None, fault
+    refs = {c["ref"] for c in citations}
 
+    if task["task"] in ITEM_TASKS:
+        items, texts, used, fault = _items(reply.get("items"), task, refs)
+        if items is None:
+            return None, fault
+        prose, distractors = texts
+        prose.append(answer)
+        used |= {int(n) for n in _MARKER.findall(answer)}
+    else:
+        if not answer:
+            return None, "answer must not be empty."
+        used = {int(n) for n in _MARKER.findall(answer)}
+        if not used:
+            return None, "the answer must mark where each citation applies, as [1], [2]."
+        items, prose, distractors = None, [answer], []
+
+    if used - refs:
+        return None, f"[{min(used - refs)}] is used but there is no such citation."
+
+    cited = {c["source_id"] for c in citations if c["ref"] in used}
+    result = {
+        "status": "answered",
+        "answer": answer,
+        "citations": sorted((c for c in citations if c["ref"] in used), key=lambda c: c["ref"]),
+        "used_truncated_sources": [s["source_id"] for s in task["sources"]
+                                   if s["truncated"] and s["source_id"] in cited],
+        "_prose": prose,
+        "_distractors": distractors,
+    }
+    if items is not None:
+        result["items"] = items
+    return result, ""
+
+
+def _citations(raw: Any, task: dict[str, Any]) -> tuple[list | None, str]:
+    """Every citation checked against the material that was sent."""
     by_id = {s["source_id"]: s for s in task["sources"]}
-    raw = reply.get("citations")
     if not isinstance(raw, list) or not raw:
-        return None, ("An answer must cite the material. If the material does not "
-                      'support an answer, use status "insufficient".')
+        return None, ("A result must cite the material. If the material does not "
+                      'support one, use status "insufficient".')
 
     citations = []
     for item in raw:
@@ -382,25 +464,178 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
         if quoted not in source_text:
             return None, (f'the quote in citation [{ref}] does not appear in source '
                           f'"{source_id}". Copy the words exactly from the source.')
+        same = next((c for c in citations if c["ref"] == ref), None)
+        if same is not None:
+            # Measured on gpt-4o-mini: it listed ref 1 twice, two quotes from
+            # the same source. That is one citation with a second piece of
+            # evidence, and the first quote stands. A ref pointing at two
+            # different sources is ambiguous, and refused.
+            if same["source_id"] != source_id:
+                return None, f"ref {ref} is used for two different sources."
+            continue
         citations.append({"ref": ref, "source_id": source_id,
                           # Never the model's: copied from what the LMS sent.
                           "locator": by_id[source_id]["locator"],
                           "quote": quote.strip()})
+    return citations, ""
 
-    refs = {c["ref"] for c in citations}
-    if len(refs) != len(citations):
-        return None, "two citations share a ref."
-    used = {int(n) for n in _MARKER.findall(answer)}
-    if not used:
-        return None, "the answer must mark where each citation applies, as [1], [2]."
-    if used - refs:
-        return None, f"the answer uses [{min(used - refs)}] but there is no such citation."
 
-    cited = {c["source_id"] for c in citations}
-    return {
-        "status": "answered",
-        "answer": answer.strip(),
-        "citations": sorted(citations, key=lambda c: c["ref"]),
-        "used_truncated_sources": [s["source_id"] for s in task["sources"]
-                                   if s["truncated"] and s["source_id"] in cited],
-    }, ""
+def _text_field(item: dict, name: str, where: str, limit: int = 2000) -> tuple[str, str]:
+    value = item.get(name)
+    if not isinstance(value, str) or not value.strip():
+        return "", f"{where} needs {name}."
+    if len(value) > limit:
+        return "", f"{where} {name} is too long."
+    return value.strip(), ""
+
+
+def _refs(item: dict, where: str, known: set[int]) -> tuple[list[int] | None, str]:
+    """An item's own citations: every item must rest on the material."""
+    refs = item.get("refs")
+    if not isinstance(refs, list) or not refs or not all(
+            isinstance(r, int) and not isinstance(r, bool) for r in refs):
+        return None, f"{where} needs refs, a list of the citation numbers it rests on."
+    unknown = sorted(set(refs) - known)
+    if unknown:
+        return None, f"{where} refers to [{unknown[0]}], which is not a citation."
+    return sorted(set(refs)), ""
+
+
+def _items(raw: Any, task: dict[str, Any], known: set[int]):
+    """(items, prose, refs used, fault) for the three list-shaped tasks."""
+    kind = task["task"]
+    if kind == "lesson_plan":
+        return _lesson_plan(raw, task, known)
+    if not isinstance(raw, list) or not raw:
+        return None, [], set(), "items must be a non-empty list."
+    if len(raw) > task["options"]["max_items"]:
+        return None, [], set(), f"at most {task['options']['max_items']} items were asked for."
+
+    items, prose, used, distractors = [], [], set(), []
+    for index, item in enumerate(raw):
+        where = f"item {index + 1}"
+        if not isinstance(item, dict):
+            return None, [], set(), f"{where} must be an object."
+        refs, fault = _refs(item, where, known)
+        if refs is None:
+            return None, [], set(), fault
+        used |= set(refs)
+
+        if kind == "review_set":
+            fields = {}
+            for name in ("point", "question", "answer"):
+                fields[name], fault = _text_field(item, name, where)
+                if fault:
+                    return None, [], set(), fault
+            items.append({**fields, "refs": refs})
+            prose += list(fields.values())
+            continue
+
+        # practice_questions
+        style = item.get("style")
+        allowed = (QUESTION_STYLES - {"mixed"} if task["options"]["question_style"] == "mixed"
+                   else {task["options"]["question_style"]})
+        if style not in allowed:
+            return None, [], set(), f"{where} style must be one of {', '.join(sorted(allowed))}."
+        question, fault = _text_field(item, "question", where)
+        if fault:
+            return None, [], set(), fault
+        explanation, fault = _text_field(item, "explanation", where)
+        if fault:
+            return None, [], set(), fault
+        out = {"style": style, "question": question, "explanation": explanation, "refs": refs}
+        if style == "multiple_choice":
+            choices = item.get("choices")
+            if not isinstance(choices, list) or not 3 <= len(choices) <= 5 or not all(
+                    isinstance(c, str) and c.strip() for c in choices):
+                return None, [], set(), f"{where} needs 3 to 5 choices, each a non-empty string."
+            choices = [c.strip() for c in choices]
+            if len({_norm(c) for c in choices}) != len(choices):
+                return None, [], set(), f"{where} has two choices that are the same."
+            answer_index = item.get("answer_index")
+            if isinstance(answer_index, bool) or not isinstance(answer_index, int) \
+                    or not 0 <= answer_index < len(choices):
+                return None, [], set(), f"{where} answer_index must point at one of its choices."
+            out.update(choices=choices, answer_index=answer_index)
+            # The correct choice is a claim and is checked like one. The wrong
+            # ones are false on purpose — "1 ครั้ง" beside the right "2 ครั้ง",
+            # "70 percent" beside the right 80 — so their figures are not the
+            # material's and must not be required to be. Measured: every
+            # numeric question gpt-4o-mini wrote was refused until this.
+            prose.append(choices[answer_index])
+            distractors += [c for n, c in enumerate(choices) if n != answer_index]
+        else:
+            answer, fault = _text_field(item, "answer", where)
+            if fault:
+                return None, [], set(), fault
+            out["answer"] = answer
+            prose.append(answer)
+        items.append(out)
+        prose += [question, explanation]
+    return items, (prose, distractors), used, ""
+
+
+def _lesson_plan(raw: Any, task: dict[str, Any], known: set[int]):
+    """A plan: objectives, timed activities, assessment.
+
+    Minutes are the one number the material does not supply and a plan has to
+    have. They are not put through the figure check, which is for facts; they
+    are checked here instead, against the length the LMS asked for.
+    """
+    if not isinstance(raw, dict):
+        return None, [], set(), "items must be an object with objectives, activities and assessment."
+    unknown = sorted(set(raw) - {"objectives", "activities", "assessment"})
+    if unknown:
+        return None, [], set(), f"items.{unknown[0]} is not part of a lesson plan."
+
+    plan, prose, used = {}, [], set()
+    for part in ("objectives", "assessment"):
+        entries = raw.get(part)
+        if not isinstance(entries, list) or not entries:
+            return None, [], set(), f"{part} must be a non-empty list."
+        plan[part] = []
+        for index, entry in enumerate(entries):
+            where = f"{part} {index + 1}"
+            if not isinstance(entry, dict):
+                return None, [], set(), f"{where} must be an object."
+            text, fault = _text_field(entry, "text", where)
+            if fault:
+                return None, [], set(), fault
+            refs, fault = _refs(entry, where, known)
+            if refs is None:
+                return None, [], set(), fault
+            plan[part].append({"text": text, "refs": refs})
+            prose.append(text)
+            used |= set(refs)
+
+    activities = raw.get("activities")
+    if not isinstance(activities, list) or not activities:
+        return None, [], set(), "activities must be a non-empty list."
+    if len(activities) > task["options"]["max_items"]:
+        return None, [], set(), f"at most {task['options']['max_items']} activities were asked for."
+    plan["activities"], total = [], 0
+    for index, entry in enumerate(activities):
+        where = f"activity {index + 1}"
+        if not isinstance(entry, dict):
+            return None, [], set(), f"{where} must be an object."
+        title, fault = _text_field(entry, "title", where, 300)
+        if fault:
+            return None, [], set(), fault
+        description, fault = _text_field(entry, "description", where)
+        if fault:
+            return None, [], set(), fault
+        minutes = entry.get("minutes")
+        if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 1:
+            return None, [], set(), f"{where} minutes must be a whole number of minutes."
+        refs, fault = _refs(entry, where, known)
+        if refs is None:
+            return None, [], set(), fault
+        total += minutes
+        plan["activities"].append({"title": title, "minutes": minutes,
+                                   "description": description, "refs": refs})
+        prose += [title, description]
+        used |= set(refs)
+    if total > task["options"]["duration_minutes"]:
+        return None, [], set(), (f"the activities add up to {total} minutes, more than the "
+                                 f"{task['options']['duration_minutes']} asked for.")
+    return plan, (prose, []), used, ""

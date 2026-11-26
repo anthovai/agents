@@ -147,7 +147,19 @@
               "text": "..."}]}
 ```
 
-- `task`: `qa` (ต้องมี `question`) หรือ `summary` (`question` เป็นจุดเน้น ไม่บังคับ) งานอื่นเป็นระยะที่ 2
+- `task`:
+  - `qa` ถาม–ตอบ (ต้องมี `question`)
+  - `summary` สรุป
+  - `review_set` ชุดทบทวน: ประเด็น + คำถาม + คำตอบ
+  - `practice_questions` คำถามฝึก ปรนัยและ/หรืออัตนัย (`options.question_style`)
+  - `lesson_plan` ร่างแผนการสอน: วัตถุประสงค์ กิจกรรมพร้อมเวลา การประเมิน (`options.duration_minutes`)
+
+  นอกจาก `qa` แล้ว `question` เป็นจุดเน้น ไม่บังคับ งานที่ได้ผลเป็นรายการส่งใน `items` และทุกรายการมี `refs` ชี้ไปที่ citation
+- `options.max_items` 1–20 (ค่าเริ่มต้น 5); ส่ง option ที่ไม่ใช่ของงานนั้นได้ `422`
+- ตัวเลขในข้อหลอกของคำถามปรนัยไม่ถูกตรวจ (ผิดโดยเจตนา) แต่ข้อที่ถูก คำตอบ และคำอธิบายถูกตรวจทุกตัว
+  นาทีของกิจกรรมในแผนการสอนเป็นตัวเลขเดียวที่ไม่มาจากเอกสาร ตรวจว่ารวมแล้วไม่เกิน `duration_minutes`
+- rate limit ต่อกุญแจ: `AI_RATE_PER_MINUTE` (30) และ `AI_MAX_CONCURRENT` (4) เกินแล้วได้ `429 rate_limited`
+  พร้อม `Retry-After` นับในหน่วยความจำของ process เดียว ถ้ารันหลาย worker ให้ตั้งที่ reverse proxy ด้วย
 - `locator.type`: `page`, `slide`, `time` (`start_seconds`, `end_seconds`) หรือ `none`
 - ขีดจำกัด: 20 sources, 20,000 ตัวอักษรต่อ source, รวม 60,000, คำถาม 1,000, body 2 MB
   เกินแล้วได้ `413 payload_too_large` บริการไม่ตัดเอกสารเอง
@@ -258,7 +270,7 @@
 ---
 
 รหัสของ contract 2.0 (`/v2/...`) มีชุดของตัวเอง: `contract_mismatch` 400, `unauthorized` 401,
-`payload_too_large` 413, `invalid_payload` 422, `generation_failed` 502, `unavailable` 503, `timeout` 504
+`payload_too_large` 413, `invalid_payload` 422, `rate_limited` 429, `generation_failed` 502, `unavailable` 503, `timeout` 504
 ทุกคำตอบที่ผิดพลาดมี `request_id`
 
 ## เลือกโมเดล
