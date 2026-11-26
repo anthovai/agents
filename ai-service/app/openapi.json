@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "KAISER AI Agent API",
-    "version": "2.0.0-phase2",
-    "description": "Server-to-server only. Every /v2 request needs the X-Proctor-Key header. POST /v2/lesson/tasks implements qa, summary, review_set, practice_questions and lesson_plan. Each key may make 30 requests a minute and 4 at once (configurable); beyond that, 429 rate_limited with Retry-After. The service stores nothing: no document text, question or answer is kept after the response; logs record only the request id, user_ref, course_ref, task, sizes and outcome."
+    "version": "2.0.0-phase3",
+    "description": "Server-to-server only. Every /v2 request needs the X-Proctor-Key header. POST /v2/analytics/report writes reports from statistics the LMS computed; every figure in a report is checked against the values sent or computed here, and returned with the ids it came from. POST /v2/lesson/tasks implements qa, summary, review_set, practice_questions and lesson_plan. Each key may make 30 requests a minute and 4 at once (configurable); beyond that, 429 rate_limited with Retry-After. The service stores nothing: no document text, question or answer is kept after the response; logs record only the request id, user_ref, course_ref, task, sizes and outcome."
   },
   "security": [
     {
@@ -111,6 +111,58 @@
         "responses": {
           "200": {
             "description": "Status, including whether the model backend answers"
+          }
+        }
+      }
+    },
+    "/v2/analytics/report": {
+      "post": {
+        "summary": "A report, an answer, a watch list or recommendations from statistics the LMS computed",
+        "description": "No figure the LMS did not send appears in the result: every number in a section must equal a value sent, or one in derived (computed here, with its formula). Dates of the period, in both the Gregorian and Buddhist year, and figures quoted in labels, definitions and references may also appear. Levels of expertise come only from skill_gaps.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "answered, or insufficient",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -658,6 +710,401 @@
                 }
               }
             }
+          }
+        }
+      },
+      "AnalyticsRequest": {
+        "type": "object",
+        "required": [
+          "contract",
+          "task",
+          "period"
+        ],
+        "additionalProperties": false,
+        "description": "At least one of metrics, series or skill_gaps.",
+        "properties": {
+          "contract": {
+            "const": "2.0"
+          },
+          "task": {
+            "enum": [
+              "report",
+              "answer",
+              "watchlist",
+              "recommendations"
+            ]
+          },
+          "language": {
+            "enum": [
+              "th",
+              "en",
+              "auto"
+            ],
+            "default": "auto"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Required for answer."
+          },
+          "user_ref": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:/@-]{1,200}$",
+            "description": "Logged for tracing only."
+          },
+          "scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._:/@-]{1,200}$"
+              }
+            }
+          },
+          "period": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 100
+              }
+            }
+          },
+          "metrics": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": [
+                "metric_id",
+                "label",
+                "value",
+                "unit",
+                "definition"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "metric_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+                  "description": "Unique across every id in the request."
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 50
+                },
+                "definition": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              }
+            }
+          },
+          "ratios": {
+            "type": "array",
+            "maxItems": 30,
+            "description": "Percentages to compute here, numerator / denominator x 100, rounded to one decimal. Left out of derived when the denominator is 0.",
+            "items": {
+              "type": "object",
+              "required": [
+                "ratio_id",
+                "label",
+                "numerator",
+                "denominator"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "ratio_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+                  "description": "Unique across every id in the request."
+                },
+                "label": {
+                  "type": "string"
+                },
+                "numerator": {
+                  "type": "string",
+                  "description": "A metric_id."
+                },
+                "denominator": {
+                  "type": "string",
+                  "description": "A metric_id."
+                }
+              }
+            }
+          },
+          "series": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": [
+                "series_id",
+                "label",
+                "unit",
+                "points"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "series_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+                  "description": "Unique across every id in the request."
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "definition": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 60,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "period",
+                      "value"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "value": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "skill_gaps": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": [
+                "skill_id",
+                "skill",
+                "required_level",
+                "current_level",
+                "level_scale"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "skill_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+                  "description": "Unique across every id in the request."
+                },
+                "skill": {
+                  "type": "string"
+                },
+                "required_level": {
+                  "type": "number"
+                },
+                "current_level": {
+                  "type": "number"
+                },
+                "level_scale": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "What the levels mean, e.g. 1-4 on a competency framework."
+                },
+                "people_below": {
+                  "type": "number"
+                },
+                "people_assessed": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "references": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "required": [
+                "ref_id",
+                "title",
+                "text"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "ref_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$",
+                  "description": "Unique across every id in the request."
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 5000
+                }
+              }
+            }
+          }
+        }
+      },
+      "AnalyticsResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "status",
+          "task",
+          "language",
+          "sections",
+          "derived",
+          "model",
+          "contract",
+          "request_id"
+        ],
+        "properties": {
+          "ok": {
+            "const": true
+          },
+          "status": {
+            "enum": [
+              "answered",
+              "insufficient"
+            ]
+          },
+          "task": {
+            "enum": [
+              "report",
+              "answer",
+              "watchlist",
+              "recommendations"
+            ]
+          },
+          "language": {
+            "enum": [
+              "th",
+              "en"
+            ]
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Ids of the data the section rests on; checked."
+                },
+                "figures": {
+                  "type": "array",
+                  "description": "Each figure in the text that is data, with the ids it matches. Worked out here, not by the model.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      },
+                      "sources": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "derived": {
+            "type": "array",
+            "description": "Figures computed here: ratios asked for, the change across each series (absolute and percent, with direction), each skill gap and the share below the required level.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "direction": {
+                  "enum": [
+                    "up",
+                    "down",
+                    "flat"
+                  ]
+                },
+                "formula": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "answer": {
+            "type": "string",
+            "description": "When insufficient: a sentence to show."
+          },
+          "missing": {
+            "type": "string",
+            "description": "When insufficient: the data needed."
+          },
+          "model": {
+            "type": "string"
+          },
+          "contract": {
+            "const": "2.0"
+          },
+          "request_id": {
+            "type": "string"
           }
         }
       }

@@ -22,7 +22,7 @@ import anyio
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from . import config, contract, guard, lesson, llm, prompts
+from . import analytics, config, contract, guard, lesson, llm, prompts
 
 log = logging.getLogger("ai.lesson")
 # Its own handler: uvicorn configures only its own loggers, and without this
@@ -563,5 +563,93 @@ async def lesson_task(request: Request) -> JSONResponse:
         **verified,
         "model": model,
         "contract": lesson.CONTRACT,
+        "request_id": request_id,
+    })
+
+
+@app.post("/v2/analytics/report", response_model=None)
+async def analytics_report(request: Request) -> JSONResponse:
+    """A report, an answer, a watch list or recommendations from statistics.
+
+    The same envelope as /v2/lesson/tasks: key, size and rate are checked by
+    the middleware, the body is counted as it arrives, a reply that fails a
+    check is sent back once with the fault named, and then refused.
+    """
+    request_id = request.state.request_id
+    started = time.monotonic()
+
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > config.MAX_BODY_BYTES:
+            return _v2_failed("payload_too_large",
+                              f"the request body is over {config.MAX_BODY_BYTES} bytes", 413,
+                              request_id)
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        return _v2_failed("invalid_payload", "the body is not JSON", 422, request_id)
+    if not isinstance(body, dict):
+        return _v2_failed("invalid_payload", "the body must be an object", 422, request_id)
+    if body.get("contract") != analytics.CONTRACT:
+        return _v2_failed("contract_mismatch",
+                          f"this endpoint speaks contract {analytics.CONTRACT}", 400, request_id)
+    try:
+        task = analytics.request({k: v for k, v in body.items() if k != "contract"})
+    except lesson.TooLarge as error:
+        return _v2_failed("payload_too_large", str(error), 413, request_id)
+    except contract.ContractError as error:
+        return _v2_failed("invalid_payload", str(error), 422, request_id)
+
+    material, tag = analytics.material(task)
+    system = prompts.ANALYTICS_TASKS[task["task"]].format(
+        tag=tag, language=prompts.LANGUAGE_NAMES[task["language"]])
+    spend = llm.budget(config.TIMEOUT)
+
+    def audit(outcome: str) -> None:
+        log.info("analytics task=%s request=%s user=%s scope=%s metrics=%d series=%d skills=%d "
+                 "outcome=%s seconds=%.1f", task["task"], request_id, task["user_ref"] or "-",
+                 task["scope"]["ref"] or "-", len(task["metrics"]), len(task["series"]),
+                 len(task["skill_gaps"]), outcome, time.monotonic() - started)
+
+    verified, fault, model, note = None, "", "", ""
+    try:
+        for _attempt in range(2):
+            content, model = await anyio.to_thread.run_sync(
+                lambda: llm.ask(system + note, material, config.MODEL_LESSON,
+                                spend.remaining(), config.LESSON_MAX_TOKENS, json_mode=True))
+            verified, fault = analytics.check(analytics.parse(content), task)
+            if verified or not spend.enough_for_another():
+                break
+            note = ("\n\nYour previous reply was rejected because " + fault
+                    + " Reply again with one corrected JSON object.")
+    except llm.LlmError as error:
+        code, status = _LLM_FAILURES.get(error.code, ("generation_failed", 502))
+        if error.status == 404:
+            code, status = "unavailable", 503
+        log.warning("analytics request=%s model failure %s status=%s: %r", request_id,
+                    error.code, error.status, _redact(error.message)[:400])
+        audit(code)
+        return _v2_failed(code, _LLM_MESSAGES[code], status, request_id)
+
+    if not verified:
+        audit("generation_failed")
+        return _v2_failed("generation_failed",
+                          "the model's report failed a check and was not returned: " + fault,
+                          502, request_id)
+
+    audit(verified["status"])
+    return JSONResponse(headers={"X-Request-Id": request_id}, content={
+        "ok": True,
+        "task": task["task"],
+        "language": task["language"],
+        "status": verified["status"],
+        "sections": verified["sections"],
+        # The figures this service worked out, with how, so a reader can check.
+        "derived": task["derived"],
+        **({"answer": verified["answer"], "missing": verified["missing"]}
+           if verified["status"] == "insufficient" else {}),
+        "model": model,
+        "contract": analytics.CONTRACT,
         "request_id": request_id,
     })
