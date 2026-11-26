@@ -52,6 +52,10 @@ MAX_REF = 200
 MAX_HISTORY = 10
 MAX_HISTORY_TEXT = 2_000
 
+# Characters after spaces are removed: a short Thai clause, a few English words.
+MIN_QUOTE = 12
+MAX_MISSING = 300
+
 INSUFFICIENT = {
     "th": "เอกสารที่ส่งมาไม่มีข้อมูลเพียงพอที่จะตอบ",
     "en": "The material supplied does not contain enough to answer this",
@@ -329,6 +333,10 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
         # sentence to show, so it is written here, in the request's language.
         missing = reply.get("missing")
         missing = missing.strip() if isinstance(missing, str) else ""
+        # Model text a user will read, so bounded, and with no [n]: an answer
+        # that cites nothing must not look as if it does.
+        missing = _MARKER.sub("", missing)[:MAX_MISSING].strip()
+        answer = _MARKER.sub("", answer).strip()
         if not answer:
             answer = (INSUFFICIENT[task["language"]]
                       + (f": {missing}" if missing else ""))
@@ -356,7 +364,14 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
                           "supplied. Cite only the ids in the material.")
         if not isinstance(quote, str) or not quote.strip():
             return None, f"citation [{ref}] needs a quote."
-        if _norm(quote) not in _norm(by_id[source_id]["text"]):
+        quoted, source_text = _norm(quote), _norm(by_id[source_id]["text"])
+        if len(quoted) < MIN_QUOTE and quoted != source_text:
+            # "2" or "ครั้ง" appears in almost any source and proves nothing
+            # about the statement it is attached to. The whole of a very short
+            # source is still accepted.
+            return None, (f"the quote in citation [{ref}] is too short to show what it "
+                          f"supports; quote at least a full clause from the source.")
+        if quoted not in source_text:
             return None, (f'the quote in citation [{ref}] does not appear in source '
                           f'"{source_id}". Copy the words exactly from the source.')
         citations.append({"ref": ref, "source_id": source_id,

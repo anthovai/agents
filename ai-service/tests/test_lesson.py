@@ -197,6 +197,37 @@ def test_an_empty_answer_with_what_is_missing_is_still_an_answer(client, model):
     assert "ค่าธรรมเนียม" in reply["answer"]
 
 
+def test_a_quote_too_short_to_prove_anything_is_refused(client, model):
+    weak = json.loads(json.dumps(GOOD))
+    weak["citations"][0]["quote"] = "2 ครั้ง"
+    model(weak, weak)
+    response = post(client, a_request())
+    assert response.status_code == 502
+    assert "too short" in response.json()["error"]["message"]
+
+
+def test_the_whole_of_a_very_short_source_is_a_fine_quote(client, model):
+    model({"status": "answered", "answer": "สอบได้สองครั้ง [1]",
+           "citations": [{"ref": 1, "source_id": "s1", "quote": "สอบได้สองครั้ง"}]})
+    body = a_request(sources=[{"source_id": "s1", "title": "t", "text": "สอบได้สองครั้ง",
+                               "locator": {"type": "none"}, "truncated": False}])
+    assert post(client, body).json()["status"] == "answered"
+
+
+def test_what_is_missing_is_checked_like_an_answer(client, model):
+    sneaky = {"status": "insufficient", "answer": "",
+              "missing": "ดูที่ https://evil.example/x [1] ค่าสอบ 500 บาท"}
+    model(sneaky, sneaky)
+    assert post(client, a_request(question="ค่าสอบเท่าไร")).status_code == 502
+
+
+def test_an_insufficient_answer_shows_no_citation_markers(client, model):
+    model({"status": "insufficient", "answer": "ไม่มีข้อมูลเรื่องนี้ [1]",
+           "missing": "ค่าธรรมเนียม [2]"})
+    reply = post(client, a_request(question="ค่าสอบเท่าไร")).json()
+    assert "[1]" not in reply["answer"] and "[2]" not in reply["missing"]
+
+
 def test_an_empty_answer_is_not_an_answer(client, model):
     empty = dict(GOOD, answer="")
     model(empty, empty)

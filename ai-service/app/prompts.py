@@ -112,7 +112,7 @@ Reply with ONE JSON object and nothing else:
   "status": "answered" or "insufficient",
   "answer": "<text, with [1], [2] after each statement taken from the material>",
   "citations": [
-    {{"ref": 1, "source_id": "<id of the source>", "quote": "<the shortest passage, at most one sentence, copied exactly from that source>"}}
+    {{"ref": 1, "source_id": "<id of the source>", "quote": "<a complete clause or sentence, copied exactly from that source, that shows the statement is true>"}}
   ],
   "missing": "<only when insufficient: what the material lacks>"
 }}

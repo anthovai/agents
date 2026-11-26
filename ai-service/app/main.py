@@ -461,7 +461,7 @@ async def lesson_task(request: Request) -> JSONResponse:
                                 spend.remaining(), config.LESSON_MAX_TOKENS))
             verified, fault = lesson.check(lesson.parse(content), task)
             if verified:
-                prose = _MARKERS.sub(" ", verified["answer"])
+                prose = _MARKERS.sub(" ", verified["answer"] + " " + verified.get("missing", ""))
                 figures = guard.unsupported_numbers(prose, allowed)
                 links = [link for link in guard.links_in(prose) if link not in allowed]
                 if figures:
