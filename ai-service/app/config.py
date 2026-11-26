@@ -77,7 +77,29 @@ TIMEOUT = float(os.environ.get("AI_TIMEOUT", 300))
 # the face service.
 API_KEY = os.environ.get("AI_API_KEY", "").strip()
 
-SERVICE_VERSION = "1.0.0"
+SERVICE_VERSION = "1.1.0"
+
+# --------------------------------------------------------------------------
+# Contract 2.0: lesson text supplied by the LMS
+# --------------------------------------------------------------------------
+# A model per task, like the others, defaulting to the one model.
+# "or", not a default: compose passes an unset variable through as "".
+MODEL_LESSON = os.environ.get("AI_MODEL_LESSON") or LLM_MODEL
+
+# An answer with citations is longer than a navigation hint, and a summary of
+# twenty pages is longer again; 700 tokens cut summaries off mid-sentence.
+LESSON_MAX_TOKENS = int(os.environ.get("AI_LESSON_MAX_TOKENS", 2000))
+
+# Per task, and never above AI_TIMEOUT: a question is answered in one pass over
+# the material, a summary has to read all of it.
+LESSON_TIMEOUT = {
+    "qa": min(TIMEOUT, float(os.environ.get("AI_LESSON_QA_TIMEOUT", 120))),
+    "summary": TIMEOUT,
+}
+
+# The whole request body, checked before it is parsed: twenty sources of
+# twenty thousand characters is under 2 MB even in Thai UTF-8.
+MAX_BODY_BYTES = int(os.environ.get("AI_MAX_BODY_BYTES", 2 * 1024 * 1024))
 
 # The payload contract version. Callers send it and we check it, so that a
 # customer running an older integration gets a clear refusal rather than a

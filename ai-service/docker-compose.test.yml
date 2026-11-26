@@ -1,0 +1,34 @@
+# The AI service on its own, as the test instance an LMS team integrates
+# against before anything reaches production.
+#
+#     AI_API_KEY=<a key for the test instance only> docker compose -f docker-compose.test.yml up -d --build
+#
+# Separate from production in the two ways that matter: its own key, and its
+# own model setting. It stores nothing, so a test run cannot touch real data
+# by construction rather than by care.
+#
+# Bound to 127.0.0.1. An LMS team on another network reaches it through an
+# HTTPS reverse proxy in front of this port, never by publishing it directly:
+# the key travels in a header, and a header over plain HTTP is readable by
+# anyone on the path.
+
+services:
+  ai-service:
+    build: .
+    restart: unless-stopped
+    environment:
+      AI_API_KEY: ${AI_API_KEY:?set AI_API_KEY to a key for the test instance}
+      AI_LLM_BASE_URL: ${AI_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      AI_LLM_MODEL: ${AI_LLM_MODEL:-qwen2.5:7b-instruct}
+      AI_MODEL_LESSON: ${AI_MODEL_LESSON:-}
+      AI_LLM_API_KEY: ${AI_LLM_API_KEY:-}
+      AI_TIMEOUT: ${AI_TIMEOUT:-300}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${AI_BIND:-127.0.0.1}:${AI_PORT:-9110}:9100"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:9100/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10

@@ -22,9 +22,13 @@ class LlmError(Exception):
     fail silently and leave a reviewer believing there was nothing to report.
     """
 
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, status: int | None = None):
         self.code = code
         self.message = message
+        # The provider's HTTP status, when it answered at all: a 404 there is
+        # "that model is not installed", which is a service not ready rather
+        # than an answer gone wrong.
+        self.status = status
         super().__init__(f"{code}: {message}")
 
 
@@ -36,7 +40,7 @@ def _headers() -> dict[str, str]:
 
 
 def ask(system: str, user: str, model: str | None = None,
-        timeout: float | None = None) -> tuple[str, str]:
+        timeout: float | None = None, max_tokens: int | None = None) -> tuple[str, str]:
     """Return (content, model name that answered).
 
     `timeout` bounds this one call. Endpoints that may ask twice pass what is
@@ -52,7 +56,7 @@ def ask(system: str, user: str, model: str | None = None,
             {"role": "user", "content": user},
         ],
         "temperature": config.TEMPERATURE,
-        "max_tokens": config.MAX_TOKENS,
+        "max_tokens": max_tokens or config.MAX_TOKENS,
     }
 
     try:
@@ -72,7 +76,7 @@ def ask(system: str, user: str, model: str | None = None,
             detail = response.json()["error"]["message"]
         except (ValueError, KeyError, TypeError):
             pass
-        raise LlmError("rejected", detail)
+        raise LlmError("rejected", detail, response.status_code)
 
     try:
         decoded = response.json()

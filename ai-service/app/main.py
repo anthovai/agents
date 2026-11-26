@@ -12,11 +12,26 @@ infrastructure would be a data-protection liability we have no use for.
 from __future__ import annotations
 
 import json
+import logging
+import pathlib
+import re
+import time
+import uuid
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+import anyio
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from . import config, contract, guard, llm, prompts
+from . import config, contract, guard, lesson, llm, prompts
+
+log = logging.getLogger("ai.lesson")
+# Its own handler: uvicorn configures only its own loggers, and without this
+# the audit line went nowhere outside the tests.
+if not log.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(name)s %(levelname)s %(message)s"))
+    log.addHandler(_handler)
+    log.setLevel(logging.INFO)
 
 # Thai labels for the learner's own record.
 #
@@ -58,7 +73,14 @@ FACT_BOOLEANS = {
     "notattempted": {True: "ยังไม่ได้ทำข้อสอบนี้", False: ""},
 }
 
-app = FastAPI(title="KAISER Proctor AI reviewer", version=config.SERVICE_VERSION)
+# FastAPI's own /docs, /redoc and /openapi.json are switched off: they were
+# served to anyone who could reach the port, key or no key, and described the
+# bodies only as "object" anyway. The contract 2.0 description is a written
+# document, served behind the key at /v2/openapi.json.
+app = FastAPI(title="KAISER Proctor AI reviewer", version=config.SERVICE_VERSION,
+              docs_url=None, redoc_url=None, openapi_url=None)
+
+OPENAPI = pathlib.Path(__file__).with_name("openapi.json")
 
 
 def require_key(x_proctor_key: str = Header(default="")) -> None:
@@ -305,3 +327,146 @@ def check_questions(body: dict) -> JSONResponse | dict:
         "model": model,
         "contract": config.CONTRACT_VERSION,
     }
+
+
+# ==========================================================================
+# Contract 2.0
+# ==========================================================================
+# Called from an LMS's backend, never from a browser. Unlike contract 1.x, the
+# key is not optional here: an empty AI_API_KEY used to mean "no check at all",
+# which is a fine default for a container only Moodle can reach and the wrong
+# one for an API another company's servers call. With no key configured these
+# endpoints answer "unavailable" rather than open.
+
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
+
+
+def _request_id(request: Request) -> str:
+    given = request.headers.get("x-request-id", "")
+    return given if _REQUEST_ID.match(given) else uuid.uuid4().hex
+
+
+def _v2_failed(code: str, message: str, status: int, request_id: str) -> JSONResponse:
+    return JSONResponse(status_code=status, headers={"X-Request-Id": request_id},
+                        content={"ok": False, "error": {"code": code, "message": message},
+                                 "request_id": request_id})
+
+
+@app.middleware("http")
+async def v2_envelope(request: Request, call_next):
+    """Key and size, before a contract 2.0 body is read at all."""
+    if not request.url.path.startswith("/v2/"):
+        return await call_next(request)
+    request_id = _request_id(request)
+    if not config.API_KEY:
+        return _v2_failed("unavailable", "this service has no API key configured", 503,
+                          request_id)
+    if request.headers.get("x-proctor-key", "") != config.API_KEY:
+        return _v2_failed("unauthorized", "missing or wrong X-Proctor-Key", 401, request_id)
+    try:
+        length = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        length = 0
+    if length > config.MAX_BODY_BYTES:
+        return _v2_failed("payload_too_large",
+                          f"the request body is over {config.MAX_BODY_BYTES} bytes", 413,
+                          request_id)
+    request.state.request_id = request_id
+    response = await call_next(request)
+    response.headers["X-Request-Id"] = request_id
+    return response
+
+
+@app.get("/v2/openapi.json")
+def openapi_document() -> JSONResponse:
+    return JSONResponse(json.loads(OPENAPI.read_text(encoding="utf-8")))
+
+
+# What an LLM failure means to the caller. A model that did not answer is
+# "try again"; a model that answered badly is "this did not work".
+_LLM_FAILURES = {"timeout": ("timeout", 504), "unreachable": ("unavailable", 503)}
+
+_MARKERS = re.compile(r"\[\d{1,2}\]")
+
+
+@app.post("/v2/lesson/tasks", response_model=None)
+async def lesson_task(request: Request) -> JSONResponse:
+    request_id = request.state.request_id
+    started = time.monotonic()
+
+    try:
+        body = await request.json()
+    except ValueError:
+        return _v2_failed("invalid_payload", "the body is not JSON", 422, request_id)
+    if not isinstance(body, dict):
+        return _v2_failed("invalid_payload", "the body must be an object", 422, request_id)
+    if body.get("contract") != lesson.CONTRACT:
+        return _v2_failed("contract_mismatch",
+                          f"this endpoint speaks contract {lesson.CONTRACT}", 400, request_id)
+    try:
+        task = lesson.request({k: v for k, v in body.items() if k != "contract"})
+    except lesson.TooLarge as error:
+        return _v2_failed("payload_too_large", str(error), 413, request_id)
+    except contract.ContractError as error:
+        return _v2_failed("invalid_payload", str(error), 422, request_id)
+
+    material, tag = lesson.material(task)
+    system = (prompts.LESSON_QA if task["task"] == "qa" else prompts.LESSON_SUMMARY).format(
+        tag=tag, language=prompts.LANGUAGE_NAMES[task["language"]])
+    allowed = lesson.disclosed(task)
+    spend = llm.budget(config.LESSON_TIMEOUT[task["task"]])
+
+    def audit(outcome: str) -> None:
+        # Who and what, never the content: the material is the customer's, and
+        # a log is a second copy nobody agreed to keep.
+        log.info("lesson task=%s request=%s user=%s course=%s sources=%d chars=%d "
+                 "outcome=%s seconds=%.1f", task["task"], request_id, task["user_ref"] or "-",
+                 task["course_ref"] or "-", len(task["sources"]),
+                 sum(len(s["text"]) for s in task["sources"]), outcome,
+                 time.monotonic() - started)
+
+    verified, fault, model, note = None, "", "", ""
+    try:
+        for _attempt in range(2):
+            content, model = await anyio.to_thread.run_sync(
+                lambda: llm.ask(system + note, material, config.MODEL_LESSON,
+                                spend.remaining(), config.LESSON_MAX_TOKENS))
+            verified, fault = lesson.check(lesson.parse(content), task)
+            if verified:
+                prose = _MARKERS.sub(" ", verified["answer"])
+                figures = guard.unsupported_numbers(prose, allowed)
+                links = [link for link in guard.links_in(prose) if link not in allowed]
+                if figures:
+                    verified, fault = None, ("the answer contains figures that are not in the "
+                                             "material: " + ", ".join(figures) + ". Use only "
+                                             "numbers exactly as they appear in the material.")
+                elif links:
+                    verified, fault = None, ("the answer contains web addresses that are not "
+                                             "in the material: " + ", ".join(links) + ".")
+            if verified or not spend.enough_for_another():
+                break
+            note = ("\n\nYour previous reply was rejected because " + fault
+                    + " Reply again with one corrected JSON object.")
+    except llm.LlmError as error:
+        code, status = _LLM_FAILURES.get(error.code, ("generation_failed", 502))
+        if error.status == 404:
+            code, status = "unavailable", 503  # the configured model is not installed
+        audit(code)
+        return _v2_failed(code, f"{error.code}: {error.message}", status, request_id)
+
+    if not verified:
+        audit("generation_failed")
+        return _v2_failed("generation_failed",
+                          "the model's answer failed a check and was not returned: " + fault,
+                          502, request_id)
+
+    audit(verified["status"])
+    return JSONResponse(headers={"X-Request-Id": request_id}, content={
+        "ok": True,
+        "task": task["task"],
+        "language": task["language"],
+        **verified,
+        "model": model,
+        "contract": lesson.CONTRACT,
+        "request_id": request_id,
+    })

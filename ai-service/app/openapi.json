@@ -1,0 +1,169 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KAISER AI Agent API",
+    "version": "2.0.0-phase1",
+    "description": "Server-to-server only. Every /v2 request needs the X-Proctor-Key header. Phase 1 implements POST /v2/lesson/tasks for the tasks qa and summary. The service stores nothing: no document text, question or answer is kept after the response; logs record only the request id, user_ref, course_ref, task, sizes and outcome."
+  },
+  "security": [{"proctorKey": []}],
+  "paths": {
+    "/v2/lesson/tasks": {
+      "post": {
+        "summary": "Answer a question from, or summarise, lesson text the LMS supplies",
+        "parameters": [
+          {"name": "X-Request-Id", "in": "header", "required": false,
+           "schema": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,100}$"},
+           "description": "Echoed back in the response header and body. Generated when absent."}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {
+            "schema": {"$ref": "#/components/schemas/LessonTaskRequest"},
+            "example": {
+              "contract": "2.0",
+              "task": "qa",
+              "language": "th",
+              "question": "ขั้นตอนการยืนยันตัวตนก่อนสอบมีอะไรบ้าง",
+              "user_ref": "lms-user-1042",
+              "course_ref": "SAFE-101",
+              "sources": [
+                {"source_id": "doc-778", "title": "คู่มือการสอบออนไลน์",
+                 "locator": {"type": "page", "page": 4}, "truncated": false,
+                 "text": "ก่อนเริ่มสอบ ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง"}
+              ]
+            }
+          }}
+        },
+        "responses": {
+          "200": {
+            "description": "Answered, or the material was not enough (status insufficient). Both are answers, not errors.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LessonTaskResponse"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "502": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"},
+          "504": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v2/openapi.json": {
+      "get": {"summary": "This document", "responses": {"200": {"description": "OpenAPI 3.1"}}}
+    },
+    "/health": {
+      "get": {"summary": "Service and model readiness", "security": [],
+              "responses": {"200": {"description": "Status, including whether the model backend answers"}}}
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "proctorKey": {"type": "apiKey", "in": "header", "name": "X-Proctor-Key"}
+    },
+    "responses": {
+      "Error": {
+        "description": "A named error. 400 contract_mismatch, 401 unauthorized, 413 payload_too_large, 422 invalid_payload, 502 generation_failed (the model's answer failed a check: an uncited statement, a quote not in its source, a figure or link not in the material), 503 unavailable (model unreachable or service not configured), 504 timeout.",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": ["ok", "error", "request_id"],
+        "properties": {
+          "ok": {"const": false},
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {"enum": ["contract_mismatch", "unauthorized", "payload_too_large", "invalid_payload", "generation_failed", "unavailable", "timeout"]},
+              "message": {"type": "string", "description": "For invalid_payload, starts with the path of the field at fault."}
+            }
+          },
+          "request_id": {"type": "string"}
+        }
+      },
+      "Locator": {
+        "oneOf": [
+          {"type": "object", "required": ["type", "page"], "additionalProperties": false,
+           "properties": {"type": {"const": "page"}, "page": {"type": "integer", "minimum": 1}}},
+          {"type": "object", "required": ["type", "slide"], "additionalProperties": false,
+           "properties": {"type": {"const": "slide"}, "slide": {"type": "integer", "minimum": 1}}},
+          {"type": "object", "required": ["type", "start_seconds"], "additionalProperties": false,
+           "properties": {"type": {"const": "time"}, "start_seconds": {"type": "number", "minimum": 0},
+                          "end_seconds": {"type": "number", "minimum": 0}}},
+          {"type": "object", "required": ["type"], "additionalProperties": false,
+           "properties": {"type": {"const": "none"}}}
+        ]
+      },
+      "Source": {
+        "type": "object",
+        "required": ["source_id", "title", "text", "locator", "truncated"],
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$",
+                        "description": "Unique within the request."},
+          "title": {"type": "string", "maxLength": 300},
+          "text": {"type": "string", "maxLength": 20000},
+          "locator": {"$ref": "#/components/schemas/Locator"},
+          "truncated": {"type": "boolean", "description": "true when this is only part of the document."}
+        }
+      },
+      "LessonTaskRequest": {
+        "type": "object",
+        "required": ["contract", "task", "sources"],
+        "additionalProperties": false,
+        "properties": {
+          "contract": {"const": "2.0"},
+          "task": {"enum": ["qa", "summary"], "description": "review_set, practice_questions and lesson_plan follow in phase 2."},
+          "language": {"enum": ["th", "en", "auto"], "default": "auto",
+                       "description": "auto follows the question, or the material when there is no question."},
+          "question": {"type": "string", "maxLength": 1000, "description": "Required for qa. For summary, an optional focus."},
+          "history": {
+            "type": "array", "maxItems": 10,
+            "description": "Earlier turns, if the LMS keeps a conversation. The service keeps none.",
+            "items": {"type": "object", "required": ["role", "text"], "additionalProperties": false,
+                      "properties": {"role": {"enum": ["user", "assistant"]}, "text": {"type": "string", "maxLength": 2000}}}
+          },
+          "user_ref": {"type": "string", "maxLength": 200, "description": "Logged for tracing only; not used to decide access."},
+          "course_ref": {"type": "string", "maxLength": 200, "description": "Logged for tracing only; not used to decide access."},
+          "sources": {"type": "array", "minItems": 1, "maxItems": 20,
+                      "description": "At most 60,000 characters of text in total.",
+                      "items": {"$ref": "#/components/schemas/Source"}},
+          "options": {"type": "object", "additionalProperties": false,
+                      "properties": {"max_items": {"type": "integer"}}}
+        }
+      },
+      "Citation": {
+        "type": "object",
+        "required": ["ref", "source_id", "locator", "quote"],
+        "properties": {
+          "ref": {"type": "integer", "description": "Matches a [n] marker in the answer."},
+          "source_id": {"type": "string", "description": "Always one of the source_id values sent."},
+          "locator": {"$ref": "#/components/schemas/Locator", "description": "Copied from the source sent, never generated."},
+          "quote": {"type": "string", "description": "Checked to appear in that source's text (ignoring spacing and case)."}
+        }
+      },
+      "LessonTaskResponse": {
+        "type": "object",
+        "required": ["ok", "status", "task", "language", "answer", "citations", "model", "contract", "request_id"],
+        "properties": {
+          "ok": {"const": true},
+          "status": {"enum": ["answered", "insufficient"]},
+          "task": {"enum": ["qa", "summary"]},
+          "language": {"enum": ["th", "en"]},
+          "answer": {"type": "string", "description": "With [n] markers when answered."},
+          "citations": {"type": "array", "items": {"$ref": "#/components/schemas/Citation"},
+                        "description": "Empty when insufficient."},
+          "used_truncated_sources": {"type": "array", "items": {"type": "string"},
+                                     "description": "Cited sources that were marked truncated. Present when answered."},
+          "missing": {"type": "string", "description": "When insufficient: what the material lacks."},
+          "model": {"type": "string"},
+          "contract": {"const": "2.0"},
+          "request_id": {"type": "string"}
+        }
+      }
+    }
+  }
+}
