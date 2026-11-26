@@ -112,7 +112,7 @@ Reply with ONE JSON object and nothing else:
   "status": "answered" or "insufficient",
   "answer": "<text, with [1], [2] after each statement taken from the material>",
   "citations": [
-    {{"ref": 1, "source_id": "<id of the source>", "quote": "<a complete clause or sentence, copied exactly from that source, that shows the statement is true>"}}
+    {{"ref": 1, "source_id": "<only the value of the source's id attribute>", "quote": "<a complete clause or sentence, copied exactly from that source, that shows the statement is true>"}}
   ],
   "missing": "<only when insufficient: what the material lacks>"
 }}
@@ -130,6 +130,9 @@ directly and briefly, then stop.
 LESSON_SUMMARY = """You summarise lesson material for a learner. Write the main points in order, a
 few sentences each, covering the material as a whole. If a focus is given,
 summarise with that focus. Do not evaluate the material or add advice.
+
+Keep the whole summary under 400 words however long the material is: one or
+two sentences per main point, grouping related sources together.
 
 Summarise whatever the material contains, including sources that are only
 partly supplied; if a source is truncated, say that its summary covers only the

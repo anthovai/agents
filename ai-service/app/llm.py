@@ -40,7 +40,8 @@ def _headers() -> dict[str, str]:
 
 
 def ask(system: str, user: str, model: str | None = None,
-        timeout: float | None = None, max_tokens: int | None = None) -> tuple[str, str]:
+        timeout: float | None = None, max_tokens: int | None = None,
+        json_mode: bool = False) -> tuple[str, str]:
     """Return (content, model name that answered).
 
     `timeout` bounds this one call. Endpoints that may ask twice pass what is
@@ -58,6 +59,10 @@ def ask(system: str, user: str, model: str | None = None,
         "temperature": config.TEMPERATURE,
         "max_tokens": max_tokens or config.MAX_TOKENS,
     }
+    if json_mode:
+        # Asked of the provider, not only of the model: over long material a
+        # model told "reply with JSON" drifted into prose part way through.
+        body["response_format"] = {"type": "json_object"}
 
     try:
         response = httpx.post(

@@ -308,6 +308,7 @@ def _norm(text: str) -> str:
 
 
 _MARKER = re.compile(r"\[(\d{1,2})\]")
+_TAG_ID = re.compile(r'id="([^"]+)"')
 
 
 def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | None, str]:
@@ -357,6 +358,13 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
         if not isinstance(item, dict):
             return None, "each citation must be an object."
         ref, source_id, quote = item.get("ref"), item.get("source_id"), item.get("quote")
+        # Measured on gpt-4o-mini over twenty sources: it wrote the source id
+        # as the whole wrapper tag, '<src-... id="hr-17">'. The id inside is
+        # taken, and still has to be one that was sent.
+        if isinstance(source_id, str) and source_id not in by_id:
+            inner = _TAG_ID.search(source_id)
+            if inner:
+                source_id = inner.group(1)
         if isinstance(ref, bool) or not isinstance(ref, int):
             return None, "each citation needs a whole-number ref."
         if source_id not in by_id:

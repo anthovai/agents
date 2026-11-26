@@ -88,7 +88,9 @@ MODEL_LESSON = os.environ.get("AI_MODEL_LESSON") or LLM_MODEL
 
 # An answer with citations is longer than a navigation hint, and a summary of
 # twenty pages is longer again; 700 tokens cut summaries off mid-sentence.
-LESSON_MAX_TOKENS = int(os.environ.get("AI_LESSON_MAX_TOKENS", 2000))
+# Thai costs roughly one token per character: a summary of twenty chapters
+# overran 2000 and came back as cut-off JSON.
+LESSON_MAX_TOKENS = int(os.environ.get("AI_LESSON_MAX_TOKENS", 4000))
 
 # Per task, and never above AI_TIMEOUT: a question is answered in one pass over
 # the material, a summary has to read all of it.

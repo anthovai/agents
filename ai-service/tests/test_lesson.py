@@ -38,7 +38,8 @@ class Script:
         self.replies = list(replies)
         self.calls: list[dict] = []
 
-    def __call__(self, system, user, model=None, timeout=None, max_tokens=None):
+    def __call__(self, system, user, model=None, timeout=None, max_tokens=None,
+                 json_mode=False):
         self.calls.append({"system": system, "user": user, "max_tokens": max_tokens})
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
@@ -195,6 +196,32 @@ def test_an_empty_answer_with_what_is_missing_is_still_an_answer(client, model):
     assert reply["status"] == "insufficient"
     assert reply["answer"].startswith("เอกสารที่ส่งมาไม่มีข้อมูลเพียงพอ")
     assert "ค่าธรรมเนียม" in reply["answer"]
+
+
+def test_a_source_id_written_as_its_wrapper_tag_is_read(client, model):
+    tagged = json.loads(json.dumps(GOOD))
+    tagged["citations"][0]["source_id"] = '<src-09463c8a12f4 id="doc-778">'
+    model(tagged)
+    reply = post(client, a_request()).json()
+    assert reply["citations"][0]["source_id"] == "doc-778"
+
+
+def test_a_wrapper_tag_naming_an_unknown_source_is_still_refused(client, model):
+    tagged = json.loads(json.dumps(GOOD))
+    tagged["citations"][0]["source_id"] = '<src-1 id="doc-999">'
+    model(tagged, tagged)
+    assert post(client, a_request()).status_code == 502
+
+
+def test_the_provider_is_asked_for_json(client, model, monkeypatch):
+    seen = {}
+
+    def fake(system, user, model=None, timeout=None, max_tokens=None, json_mode=False):
+        seen["json_mode"] = json_mode
+        return json.dumps(GOOD, ensure_ascii=False), "fake"
+    monkeypatch.setattr(llm, "ask", fake)
+    post(client, a_request())
+    assert seen["json_mode"] is True
 
 
 def test_a_quote_too_short_to_prove_anything_is_refused(client, model):

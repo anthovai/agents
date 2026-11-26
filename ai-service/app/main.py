@@ -458,7 +458,7 @@ async def lesson_task(request: Request) -> JSONResponse:
         for _attempt in range(2):
             content, model = await anyio.to_thread.run_sync(
                 lambda: llm.ask(system + note, material, config.MODEL_LESSON,
-                                spend.remaining(), config.LESSON_MAX_TOKENS))
+                                spend.remaining(), config.LESSON_MAX_TOKENS, json_mode=True))
             verified, fault = lesson.check(lesson.parse(content), task)
             if verified:
                 prose = _MARKERS.sub(" ", verified["answer"] + " " + verified.get("missing", ""))
