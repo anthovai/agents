@@ -148,6 +148,15 @@ def test_spacing_differences_in_a_quote_are_not_a_fault(client, model):
     assert post(client, a_request()).json()["status"] == "answered"
 
 
+def test_a_full_stop_the_source_does_not_have_is_not_a_fault(client, model):
+    # Measured: "Each candidate may sit the exam twice." quoted from
+    # "...sit the exam twice and needs at least 80 percent".
+    stopped = json.loads(json.dumps(GOOD))
+    stopped["citations"][0]["quote"] = "ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง."
+    model(stopped)
+    assert post(client, a_request()).json()["status"] == "answered"
+
+
 def test_a_statement_without_a_marker_is_not_an_answer(client, model):
     unmarked = dict(GOOD, answer="ต้องแสดงบัตรประจำตัวต่อกล้อง")
     model(unmarked, unmarked)
@@ -168,6 +177,12 @@ def test_a_figure_not_in_the_material_is_refused(client, model):
     assert response.status_code == 502
     assert "figures" in response.json()["error"]["message"]
     assert len(script.calls) == 2
+
+
+def test_a_figure_dressed_as_list_numbering_is_still_caught(client, model):
+    hidden = dict(GOOD, answer="ขั้นตอน [1]\n7. ครั้งที่สอบได้ [2]")
+    model(hidden, hidden)
+    assert "figures" in post(client, a_request()).json()["error"]["message"]
 
 
 def test_a_figure_from_the_material_is_fine(client, model):

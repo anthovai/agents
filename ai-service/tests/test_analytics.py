@@ -169,6 +169,35 @@ def test_a_section_naming_data_that_was_not_sent_is_refused(client, model):
     assert "revenue" in post(client).json()["error"]["message"]
 
 
+def test_a_figure_at_the_start_of_a_line_is_still_checked(client, model):
+    # "85." reads like list numbering; it is a made-up percentage.
+    hidden = {"status": "answered", "sections": [
+        section("ผลการเรียน\n85. เปอร์เซ็นต์ผ่านเกณฑ์", ["completed"])]}
+    model(hidden, hidden)
+    assert "85" in post(client).json()["error"]["message"]
+
+
+def test_a_real_numbered_list_is_not_mistaken_for_figures(client, model):
+    model({"status": "answered", "sections": [section(
+        "1. ลงทะเบียน 420 คน\n2. เรียนจบ 301 คน\n3. เลยกำหนด 37 รายการ",
+        ["enrolled", "completed", "overdue"])]})
+    assert post(client).json()["status"] == "answered"
+
+
+def test_a_relative_path_is_a_link_too(client, model):
+    linked = {"status": "answered", "sections": [section("ดูที่ /admin/reports", ["enrolled"])]}
+    model(linked, linked)
+    assert post(client).status_code == 502
+
+
+def test_a_link_from_a_reference_may_be_repeated(client, model):
+    model({"status": "answered", "sections": [section(
+        "ดูนโยบายที่ https://intranet.example/policy", ["policy"])]})
+    body = a_request(references=[{"ref_id": "policy", "title": "นโยบาย",
+                                  "text": "รายละเอียดที่ https://intranet.example/policy"}])
+    assert post(client, body).json()["status"] == "answered"
+
+
 def test_a_link_is_refused(client, model):
     linked = {"status": "answered", "sections": [section("ดู https://x.example", ["enrolled"])]}
     model(linked, linked)

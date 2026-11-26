@@ -30,6 +30,7 @@ import re
 import secrets
 from typing import Any
 
+from . import guard
 from .contract import ContractError
 from .lesson import CONTRACT, TooLarge, _ref, parse  # noqa: F401  (CONTRACT re-exported)
 
@@ -52,8 +53,6 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 # 1,200 and 12,000,000 — written by people and by models; not decimals.
 _GROUPED = re.compile(r"\b\d{1,3}(?:,\d{3})+\b")
 _THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
-_LIST_MARKER = re.compile(r"^\s*\d{1,2}[.)]\s", re.MULTILINE)
-_URL = re.compile(r"https?://\S+|www\.\S+")
 
 
 # --------------------------------------------------------------------------
@@ -334,7 +333,7 @@ def _context_numbers(task: dict[str, Any]) -> set[str]:
 def _figures(text: str) -> list[str]:
     text = text.translate(_THAI_DIGITS)
     text = _GROUPED.sub(lambda m: m.group(0).replace(",", ""), text)
-    text = _LIST_MARKER.sub(" ", text)
+    text = guard.strip_list_markers(text)
     return [f"{float(n):g}" for n in _NUMBER.findall(text)]
 
 
@@ -383,9 +382,15 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
            | {s["skill_id"] for s in task["skill_gaps"]} | {d["id"] for d in task["derived"]}
            | {r["ref_id"] for r in task["references"]})
 
+    # The same link check as every other endpoint. A link may be repeated
+    # from a reference document; any other was made up.
+    supplied_text = " ".join(r["text"] for r in task["references"])
+
     def clean(text: str, where: str) -> tuple[str, str]:
-        if _URL.search(text):
-            return "", f"{where} contains a web address, which was not supplied."
+        invented_links = [link for link in guard.links_in(text) if link not in supplied_text]
+        if invented_links:
+            return "", (f"{where} contains a web address that was not supplied: "
+                        f"{invented_links[0]}.")
         invented = [n for n in _figures(text) if n not in allowed]
         if invented:
             return "", (f"{where} contains figures that were not supplied or computed: "

@@ -345,6 +345,11 @@ def _norm(text: str) -> str:
     are removed outright rather than collapsed.
     """
     text = unicodedata.normalize("NFC", text).translate(_ZERO_WIDTH)
+    # Punctuation too: asked for a complete sentence, the model ends its quote
+    # with a full stop the source does not have at that point, because there
+    # the sentence goes on. Measured on gpt-4o-mini: four English answers in
+    # five were refused for that full stop alone.
+    text = "".join(c for c in text if not unicodedata.category(c).startswith("P"))
     return _SPACE.sub("", text).casefold()
 
 

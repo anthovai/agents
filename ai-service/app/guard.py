@@ -118,7 +118,21 @@ _THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
 # 1-7, and the guard killed a correct answer for containing numbers nobody
 # supplied. The mirror mistake to the one documented on `supplied` below —
 # markup is not data on either side of the comparison.
-_LIST_MARKER = re.compile(r"^\s*\d{1,2}[.)]\s", re.MULTILINE)
+_LIST_MARKER = re.compile(r"^\s*(\d{1,2})[.)]\s", re.MULTILINE)
+
+
+def strip_list_markers(text: str) -> str:
+    """Remove "1." "2." "3." at the start of lines, but only as a real list.
+
+    Exempting any number at the start of a line let a figure through by
+    putting it there: "85. percent passed" read as item 85 of a list. Markers
+    are taken out only when they run 1, 2, 3... in order; otherwise every one
+    of them stays in and is checked like any other number.
+    """
+    markers = [int(m.group(1)) for m in _LIST_MARKER.finditer(text)]
+    if markers and markers == list(range(1, len(markers) + 1)):
+        return _LIST_MARKER.sub(" ", text)
+    return text
 
 
 def _numbers(text: str) -> list[str]:
@@ -151,7 +165,7 @@ def unsupported_numbers(answer: str, supplied: str) -> list[str]:
     """
     allowed = set(_numbers(supplied))
     prose = _URL_IN_TEXT.sub(" ", answer)
-    prose = _LIST_MARKER.sub(" ", prose)
+    prose = strip_list_markers(prose)
     return [n for n in _numbers(prose) if n not in allowed]
 
 
