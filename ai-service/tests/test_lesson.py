@@ -167,6 +167,25 @@ def test_a_decimal_point_inside_a_quote_still_counts(client, model):
     assert post(client, body).status_code == 502
 
 
+@pytest.mark.parametrize("source_text, quote, accepted", [
+    ("ค่าธรรมเนียมการสอบคือ 25 บาทต่อครั้ง", "ค่าธรรมเนียมการสอบคือ 2", False),
+    ("ค่าธรรมเนียมการสอบคือ 2.5 ร้อยบาท", "ค่าธรรมเนียมการสอบคือ 2.", False),
+    ("ค่าธรรมเนียมการสอบคือ 1,250 บาท", "ค่าธรรมเนียมการสอบคือ 1", False),
+    ("รหัส 125 ค่าธรรมเนียมการสอบคือ 30 บาท", "25 ค่าธรรมเนียมการสอบคือ 30", False),
+    ("ค่าธรรมเนียมการสอบคือ 25 บาทต่อครั้ง", "ค่าธรรมเนียมการสอบคือ 25", True),
+    ("ค่าธรรมเนียมการสอบคือ 25. ชำระก่อนสอบ", "ค่าธรรมเนียมการสอบคือ 25.", True),
+    # The same words twice: the second occurrence is whole even if the first is not.
+    ("ค่าธรรมเนียมการสอบคือ 25 หรือ ค่าธรรมเนียมการสอบคือ 2 บาท", "ค่าธรรมเนียมการสอบคือ 2", True),
+])
+def test_a_quote_may_not_cut_a_number_short(client, model, source_text, quote, accepted):
+    body = a_request(sources=[{"source_id": "s1", "title": "t", "locator": {"type": "none"},
+                               "truncated": False, "text": source_text}])
+    reply = {"status": "answered", "answer": "ค่าสอบ [1]",
+             "citations": [{"ref": 1, "source_id": "s1", "quote": quote}]}
+    model(reply, reply)
+    assert (post(client, body).status_code == 200) is accepted
+
+
 def test_quotation_marks_around_a_quote_are_not_a_fault(client, model):
     marked = json.loads(json.dumps(GOOD))
     marked["citations"][0]["quote"] = "\u201cผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง\u201d"

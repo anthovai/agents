@@ -365,6 +365,37 @@ def _quote(text: str) -> str:
     return _norm(text.strip(_QUOTE_ENDS))
 
 
+_DIGIT = re.compile(r"\d")
+
+
+def _found_whole(quoted: str, source: str) -> bool:
+    """Whether the quote appears in the source without cutting a number.
+
+    A substring test alone lets "fee 2" stand for "fee 25" or "fee 2.5":
+    the quote ends partway through a figure and still matches. An
+    occurrence counts only if, where the quote begins or ends with a digit,
+    the source does not carry the number on past that point (by another
+    digit, or by a decimal or thousands separator followed by one).
+    """
+    def continues(at: int, step: int) -> bool:
+        nxt = at + step
+        if 0 <= nxt < len(source) and _DIGIT.match(source[nxt]):
+            return True
+        after = nxt + step
+        return (0 <= after < len(source) and source[nxt] in ".," and
+                bool(_DIGIT.match(source[after])))
+
+    start = source.find(quoted)
+    while start >= 0:
+        end = start + len(quoted) - 1
+        cut_start = _DIGIT.match(quoted[0]) and continues(start, -1)
+        cut_end = _DIGIT.match(quoted[-1]) and continues(end, 1)
+        if not cut_start and not cut_end:
+            return True
+        start = source.find(quoted, start + 1)
+    return False
+
+
 _MARKER = re.compile(r"\[(\d{1,2})\]")
 _TAG_ID = re.compile(r'id="([^"]+)"')
 
@@ -478,7 +509,7 @@ def _citations(raw: Any, task: dict[str, Any]) -> tuple[list | None, str]:
             # source is still accepted.
             return None, (f"the quote in citation [{ref}] is too short to show what it "
                           f"supports; quote at least a full clause from the source.")
-        if quoted not in source_text:
+        if not _found_whole(quoted, source_text):
             return None, (f'the quote in citation [{ref}] does not appear in source '
                           f'"{source_id}". Copy the words exactly from the source.')
         same = next((c for c in citations if c["ref"] == ref), None)
