@@ -307,6 +307,31 @@ def test_too_much_material_is_refused_rather_than_cut(client, sources):
     assert response.json()["error"]["code"] == "payload_too_large"
 
 
+def test_an_oversized_body_without_a_length_is_still_refused(client):
+    def chunks():
+        for _ in range(3):
+            yield b" " * (config.MAX_BODY_BYTES // 2)
+    response = client.post("/v2/lesson/tasks", content=chunks(),
+                           headers={"Content-Type": "application/json"})
+    assert response.status_code == 413
+
+
+@pytest.mark.parametrize("field", ["user_ref", "course_ref"])
+def test_a_reference_cannot_forge_a_log_line(client, field):
+    response = post(client, a_request(**{field: "u1 outcome=answered\nlesson task=qa"}))
+    assert response.status_code == 422
+    assert response.json()["error"]["message"].startswith(field)
+
+
+def test_the_providers_own_words_are_not_returned(client, model, caplog):
+    model(llm.LlmError("rejected", "invalid api key sk-live-abc123 for org-secret", 401))
+    with caplog.at_level(logging.WARNING, logger="ai.lesson"):
+        response = post(client, a_request())
+    assert response.status_code == 502
+    assert "sk-live" not in response.text and "org-secret" not in response.text
+    assert "sk-live" in " ".join(r.getMessage() for r in caplog.records)
+
+
 def test_an_oversized_body_is_refused_before_it_is_read(client):
     response = client.post("/v2/lesson/tasks", content=b"{}",
                            headers={"Content-Length": str(config.MAX_BODY_BYTES + 1),

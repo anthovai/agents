@@ -201,10 +201,26 @@ def request(payload: Any) -> dict[str, Any]:
         "language": language if language != "auto" else _guess_language(question, out_sources),
         "question": question.strip(),
         "history": turns,
-        "user_ref": _string(payload.get("user_ref"), "user_ref", MAX_REF, required=False),
-        "course_ref": _string(payload.get("course_ref"), "course_ref", MAX_REF, required=False),
+        "user_ref": _ref(payload.get("user_ref"), "user_ref"),
+        "course_ref": _ref(payload.get("course_ref"), "course_ref"),
         "sources": out_sources,
     }
+
+
+_REF = re.compile(r"^[A-Za-z0-9._:/@-]{1,200}$")
+
+
+def _ref(value: Any, path: str) -> str:
+    """An LMS's own id for a user or a course, written to the audit log.
+
+    Restricted to identifier characters: a reference carrying a line break
+    could write a second, forged entry into the log.
+    """
+    if value is None or value == "":
+        return ""
+    if not isinstance(value, str) or not _REF.match(value):
+        raise ContractError(path, "must be 1-200 letters, digits or . _ : / @ -")
+    return value
 
 
 def _guess_language(question: str, sources: list[dict]) -> str:

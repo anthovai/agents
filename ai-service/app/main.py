@@ -385,6 +385,11 @@ def openapi_document() -> JSONResponse:
 # What an LLM failure means to the caller. A model that did not answer is
 # "try again"; a model that answered badly is "this did not work".
 _LLM_FAILURES = {"timeout": ("timeout", 504), "unreachable": ("unavailable", 503)}
+_LLM_MESSAGES = {
+    "timeout": "the model did not answer in time",
+    "unavailable": "the model is not available at the moment",
+    "generation_failed": "the model could not produce an answer",
+}
 
 _MARKERS = re.compile(r"\[\d{1,2}\]")
 
@@ -394,8 +399,18 @@ async def lesson_task(request: Request) -> JSONResponse:
     request_id = request.state.request_id
     started = time.monotonic()
 
+    # Counted as it arrives. The middleware's Content-Length check turns away
+    # an honest oversized request early, but a chunked body has no length and
+    # a header can understate one; this is the check that holds either way.
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > config.MAX_BODY_BYTES:
+            return _v2_failed("payload_too_large",
+                              f"the request body is over {config.MAX_BODY_BYTES} bytes", 413,
+                              request_id)
     try:
-        body = await request.json()
+        body = json.loads(raw)
     except ValueError:
         return _v2_failed("invalid_payload", "the body is not JSON", 422, request_id)
     if not isinstance(body, dict):
@@ -451,8 +466,13 @@ async def lesson_task(request: Request) -> JSONResponse:
         code, status = _LLM_FAILURES.get(error.code, ("generation_failed", 502))
         if error.status == 404:
             code, status = "unavailable", 503  # the configured model is not installed
+        # The provider's own message stays here. It names hosts, model names and
+        # account details that are the operator's business, not the caller's;
+        # the caller gets the code and the request id to quote to us.
+        log.warning("lesson request=%s model failure %s: %r", request_id, error.code,
+                    error.message[:400])
         audit(code)
-        return _v2_failed(code, f"{error.code}: {error.message}", status, request_id)
+        return _v2_failed(code, _LLM_MESSAGES[code], status, request_id)
 
     if not verified:
         audit("generation_failed")

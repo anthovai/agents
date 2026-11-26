@@ -126,8 +126,8 @@
             "items": {"type": "object", "required": ["role", "text"], "additionalProperties": false,
                       "properties": {"role": {"enum": ["user", "assistant"]}, "text": {"type": "string", "maxLength": 2000}}}
           },
-          "user_ref": {"type": "string", "maxLength": 200, "description": "Logged for tracing only; not used to decide access."},
-          "course_ref": {"type": "string", "maxLength": 200, "description": "Logged for tracing only; not used to decide access."},
+          "user_ref": {"type": "string", "pattern": "^[A-Za-z0-9._:/@-]{1,200}$", "description": "Logged for tracing only; not used to decide access."},
+          "course_ref": {"type": "string", "pattern": "^[A-Za-z0-9._:/@-]{1,200}$", "description": "Logged for tracing only; not used to decide access."},
           "sources": {"type": "array", "minItems": 1, "maxItems": 20,
                       "description": "At most 60,000 characters of text in total.",
                       "items": {"$ref": "#/components/schemas/Source"}},
