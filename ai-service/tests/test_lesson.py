@@ -157,6 +157,33 @@ def test_a_full_stop_the_source_does_not_have_is_not_a_fault(client, model):
     assert post(client, a_request()).json()["status"] == "answered"
 
 
+def test_a_decimal_point_inside_a_quote_still_counts(client, model):
+    # "25" must not match a source that says "2.5".
+    body = a_request(sources=[{"source_id": "s1", "title": "t", "locator": {"type": "none"},
+                               "truncated": False, "text": "ค่าธรรมเนียมการสอบคือ 2.5 ร้อยบาทต่อครั้ง"}])
+    wrong = {"status": "answered", "answer": "ค่าสอบ [1]",
+             "citations": [{"ref": 1, "source_id": "s1", "quote": "ค่าธรรมเนียมการสอบคือ 25 ร้อยบาท"}]}
+    model(wrong, wrong)
+    assert post(client, body).status_code == 502
+
+
+def test_quotation_marks_around_a_quote_are_not_a_fault(client, model):
+    marked = json.loads(json.dumps(GOOD))
+    marked["citations"][0]["quote"] = "\u201cผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง\u201d"
+    model(marked)
+    assert post(client, a_request()).json()["status"] == "answered"
+
+
+def test_a_shortened_link_is_not_the_link_in_the_material(client, model):
+    body = a_request(sources=[{"source_id": "s1", "title": "t", "locator": {"type": "none"},
+                               "truncated": False,
+                               "text": "อ่านนโยบายฉบับเต็มที่ https://intranet.example/policy ก่อนสอบ"}])
+    trimmed = {"status": "answered", "answer": "ดู https://intranet.example [1]",
+               "citations": [{"ref": 1, "source_id": "s1", "quote": "อ่านนโยบายฉบับเต็มที่"}]}
+    model(trimmed, trimmed)
+    assert post(client, body).status_code == 502
+
+
 def test_a_statement_without_a_marker_is_not_an_answer(client, model):
     unmarked = dict(GOOD, answer="ต้องแสดงบัตรประจำตัวต่อกล้อง")
     model(unmarked, unmarked)

@@ -497,6 +497,7 @@ async def lesson_task(request: Request) -> JSONResponse:
     system = prompts.LESSON_TASKS[task["task"]].format(
         tag=tag, language=prompts.LANGUAGE_NAMES[task["language"]])
     allowed = lesson.disclosed(task)
+    material_links = set(guard.links_in(allowed))
     spend = llm.budget(config.LESSON_TIMEOUT[task["task"]])
 
     def audit(outcome: str) -> None:
@@ -523,7 +524,9 @@ async def lesson_task(request: Request) -> JSONResponse:
                 # Wrong choices of a question are checked for links only.
                 everything = prose + " \n " + " \n ".join(verified.get("_distractors", []))
                 figures = guard.unsupported_numbers(prose, allowed)
-                links = [link for link in guard.links_in(everything) if link not in allowed]
+                # Exact links found in the material, not substrings of it.
+                links = [link for link in guard.links_in(everything)
+                         if link not in material_links]
                 if figures:
                     verified, fault = None, ("the answer contains figures that are not in the "
                                              "material: " + ", ".join(figures) + ". Use only "

@@ -198,6 +198,14 @@ def test_a_link_from_a_reference_may_be_repeated(client, model):
     assert post(client, body).json()["status"] == "answered"
 
 
+def test_part_of_a_reference_link_is_not_that_link(client, model):
+    trimmed = {"status": "answered", "sections": [section("ดูที่ https://intranet.example", ["policy"])]}
+    model(trimmed, trimmed)
+    body = a_request(references=[{"ref_id": "policy", "title": "นโยบาย",
+                                  "text": "รายละเอียดที่ https://intranet.example/policy"}])
+    assert post(client, body).status_code == 502
+
+
 def test_a_link_is_refused(client, model):
     linked = {"status": "answered", "sections": [section("ดู https://x.example", ["enrolled"])]}
     model(linked, linked)

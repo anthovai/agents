@@ -345,12 +345,24 @@ def _norm(text: str) -> str:
     are removed outright rather than collapsed.
     """
     text = unicodedata.normalize("NFC", text).translate(_ZERO_WIDTH)
-    # Punctuation too: asked for a complete sentence, the model ends its quote
-    # with a full stop the source does not have at that point, because there
-    # the sentence goes on. Measured on gpt-4o-mini: four English answers in
-    # five were refused for that full stop alone.
-    text = "".join(c for c in text if not unicodedata.category(c).startswith("P"))
     return _SPACE.sub("", text).casefold()
+
+
+# Only at the ends of a quote, and never inside it: removing a "." or "," in
+# the middle turns 2.5 into 25 and lets one figure stand in for another.
+_QUOTE_ENDS = " \t\n.,;:!?\"'\u201c\u201d\u2018\u2019\u2026\u3002()[]"
+
+
+def _quote(text: str) -> str:
+    """A quote as compared with its source.
+
+    Asked for a complete sentence, the model ends its quote with a full stop
+    the source does not have at that point, because there the sentence goes
+    on; and it sometimes wraps it in quotation marks. Measured on gpt-4o-mini:
+    four English answers in five were refused for that full stop alone. So the
+    ends are trimmed; the inside is compared exactly as written.
+    """
+    return _norm(text.strip(_QUOTE_ENDS))
 
 
 _MARKER = re.compile(r"\[(\d{1,2})\]")
@@ -459,7 +471,7 @@ def _citations(raw: Any, task: dict[str, Any]) -> tuple[list | None, str]:
                           "supplied. Cite only the ids in the material.")
         if not isinstance(quote, str) or not quote.strip():
             return None, f"citation [{ref}] needs a quote."
-        quoted, source_text = _norm(quote), _norm(by_id[source_id]["text"])
+        quoted, source_text = _quote(quote), _norm(by_id[source_id]["text"])
         if len(quoted) < MIN_QUOTE and quoted != source_text:
             # "2" or "ครั้ง" appears in almost any source and proves nothing
             # about the statement it is attached to. The whole of a very short

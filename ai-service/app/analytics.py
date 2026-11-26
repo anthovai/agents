@@ -384,10 +384,12 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
 
     # The same link check as every other endpoint. A link may be repeated
     # from a reference document; any other was made up.
-    supplied_text = " ".join(r["text"] for r in task["references"])
+    # Exact links, not substrings: "https://intranet.example" is not
+    # supplied just because ".../policy" was.
+    supplied_links = set(guard.links_in(" ".join(r["text"] for r in task["references"])))
 
     def clean(text: str, where: str) -> tuple[str, str]:
-        invented_links = [link for link in guard.links_in(text) if link not in supplied_text]
+        invented_links = [link for link in guard.links_in(text) if link not in supplied_links]
         if invented_links:
             return "", (f"{where} contains a web address that was not supplied: "
                         f"{invented_links[0]}.")
