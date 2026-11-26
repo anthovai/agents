@@ -52,6 +52,11 @@ MAX_REF = 200
 MAX_HISTORY = 10
 MAX_HISTORY_TEXT = 2_000
 
+INSUFFICIENT = {
+    "th": "เอกสารที่ส่งมาไม่มีข้อมูลเพียงพอที่จะตอบ",
+    "en": "The material supplied does not contain enough to answer this",
+}
+
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$")
 _THAI = re.compile(r"[฀-๿]")
 
@@ -314,13 +319,24 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
         return None, 'status must be "answered" or "insufficient".'
 
     answer = reply.get("answer")
-    if not isinstance(answer, str) or not answer.strip():
-        return None, "answer must be a non-empty string."
+    if answer is not None and not isinstance(answer, str):
+        return None, "answer must be a string."
+    answer = (answer or "").strip()
 
     if status == "insufficient":
+        # Measured: gpt-4o-mini fills in "missing" and leaves "answer" empty,
+        # which is a correct reply in the wrong field. The LMS still needs a
+        # sentence to show, so it is written here, in the request's language.
         missing = reply.get("missing")
-        return {"status": "insufficient", "answer": answer.strip(), "citations": [],
-                "missing": missing.strip() if isinstance(missing, str) else ""}, ""
+        missing = missing.strip() if isinstance(missing, str) else ""
+        if not answer:
+            answer = (INSUFFICIENT[task["language"]]
+                      + (f": {missing}" if missing else ""))
+        return {"status": "insufficient", "answer": answer, "citations": [],
+                "missing": missing}, ""
+
+    if not answer:
+        return None, "answer must not be empty."
 
     by_id = {s["source_id"]: s for s in task["sources"]}
     raw = reply.get("citations")

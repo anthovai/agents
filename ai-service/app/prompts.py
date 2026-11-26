@@ -103,7 +103,7 @@ your own knowledge. If the material does not contain enough to do what is
 asked, say so with status "insufficient" and say what is missing. Do not guess.
 
 A source marked truncated="yes" is only part of a document; do not assume what
-the missing part says.
+the missing part says. Use what it does contain.
 
 Write in {language}.
 
@@ -112,7 +112,7 @@ Reply with ONE JSON object and nothing else:
   "status": "answered" or "insufficient",
   "answer": "<text, with [1], [2] after each statement taken from the material>",
   "citations": [
-    {{"ref": 1, "source_id": "<id of the source>", "quote": "<words copied exactly from that source>"}}
+    {{"ref": 1, "source_id": "<id of the source>", "quote": "<the shortest passage, at most one sentence, copied exactly from that source>"}}
   ],
   "missing": "<only when insufficient: what the material lacks>"
 }}
@@ -130,6 +130,11 @@ directly and briefly, then stop.
 LESSON_SUMMARY = """You summarise lesson material for a learner. Write the main points in order, a
 few sentences each, covering the material as a whole. If a focus is given,
 summarise with that focus. Do not evaluate the material or add advice.
+
+Summarise whatever the material contains, including sources that are only
+partly supplied; if a source is truncated, say that its summary covers only the
+part supplied. Use status "insufficient" only when there is nothing to
+summarise, or nothing about the focus that was given.
 
 """ + _LESSON_RULES
 

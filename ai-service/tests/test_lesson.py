@@ -187,6 +187,28 @@ def test_not_enough_material_is_an_answer_not_an_error(client, model):
     assert reply["citations"] == [] and reply["missing"] == "ค่าธรรมเนียมการสอบ"
 
 
+def test_an_empty_answer_with_what_is_missing_is_still_an_answer(client, model):
+    # The shape gpt-4o-mini actually returned when the material had no answer.
+    model({"status": "insufficient", "answer": "", "citations": [],
+           "missing": "ข้อมูลเกี่ยวกับค่าธรรมเนียมการสอบ"})
+    reply = post(client, a_request(question="ค่าสอบเท่าไร")).json()
+    assert reply["status"] == "insufficient"
+    assert reply["answer"].startswith("เอกสารที่ส่งมาไม่มีข้อมูลเพียงพอ")
+    assert "ค่าธรรมเนียม" in reply["answer"]
+
+
+def test_an_empty_answer_is_not_an_answer(client, model):
+    empty = dict(GOOD, answer="")
+    model(empty, empty)
+    assert post(client, a_request()).status_code == 502
+
+
+def test_a_summary_is_told_to_use_a_truncated_source_not_refuse(client, model):
+    script = model(dict(GOOD, answer="ประเด็นแรก [1] ประเด็นที่สอง [2]"))
+    post(client, a_request(task="summary"))
+    assert "partly supplied" in script.calls[0]["system"]
+
+
 def test_a_summary_needs_no_question(client, model):
     script = model(dict(GOOD, answer="ประเด็นแรก [1] ประเด็นที่สอง [2]"))
     body = a_request(task="summary")
