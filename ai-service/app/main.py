@@ -347,6 +347,11 @@ def _request_id(request: Request) -> str:
 
 
 def _v2_failed(code: str, message: str, status: int, request_id: str) -> JSONResponse:
+    # Every refusal is logged with the id the caller was given, so an LMS
+    # team quoting it can be answered; before this, only requests that
+    # reached the model had a line. The code and status only, never the
+    # message: an invalid_payload message names the caller's fields.
+    log.info("refused request=%s code=%s status=%d", request_id, code, status)
     return JSONResponse(status_code=status, headers={"X-Request-Id": request_id},
                         content={"ok": False, "error": {"code": code, "message": message},
                                  "request_id": request_id})

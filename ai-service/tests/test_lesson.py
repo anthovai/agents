@@ -540,6 +540,15 @@ def test_the_log_records_who_and_what_but_never_the_material(client, model, capl
     assert "บัตรประจำตัว" not in logged and "ยืนยันตัวตน" not in logged
 
 
+def test_a_refusal_is_logged_with_the_id_the_caller_was_given(client, caplog):
+    with caplog.at_level(logging.INFO, logger="ai.lesson"):
+        response = post(client, a_request(surprise=1), **{"X-Request-Id": "lms-bad-1"})
+    assert response.status_code == 422
+    logged = " ".join(r.getMessage() for r in caplog.records)
+    assert "refused request=lms-bad-1 code=invalid_payload status=422" in logged
+    assert "surprise" not in logged
+
+
 def test_the_lesson_answer_gets_more_room_than_a_navigation_hint(client, model):
     script = model(GOOD)
     post(client, a_request())
