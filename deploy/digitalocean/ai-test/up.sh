@@ -3,7 +3,7 @@
 # production services and behind the Caddy that is already there.
 #
 #     scp -r deploy/digitalocean/ai-test root@<droplet>:/opt/kai-ai-test/deploy
-#     ssh root@<droplet> "sh /opt/kai-ai-test/deploy/up.sh"
+#     ssh root@<droplet> "TEST_LLM_API_KEY=... sh /opt/kai-ai-test/deploy/up.sh"
 #
 # What it touches, and what it does not:
 #
@@ -26,9 +26,16 @@ PROXY_NET="${PROXY_NET:-kai-services_default}"
 DOMAIN="${DOMAIN:-ai-test.152.42.177.130.sslip.io}"
 PORT="${PORT:-18083}"
 MODEL="${MODEL:-gpt-4o-mini}"
-# The production agent's env file: the provider key is read from it, never
-# printed, and written only into this instance's own mode-600 file.
-PROD_ENV="${PROD_ENV:-/opt/kai/deploy/digitalocean/.env}"
+# The provider key for this instance alone, given in the environment and
+# written only into its own mode-600 file. Not read from production's env
+# file: a test instance handed to another team should spend on a key that can
+# be capped and revoked without touching the production agent.
+#
+#     TEST_LLM_API_KEY=... sh up.sh
+#
+# Given on a later run, it replaces the key in the existing file.
+TEST_LLM_API_KEY="${TEST_LLM_API_KEY:-}"
+LLM_BASE_URL="${LLM_BASE_URL:-https://api.openai.com/v1}"
 NAME=kai-ai-test
 MARK="# --- kai-ai-test (added by ai-test/up.sh) ---"
 
@@ -48,21 +55,26 @@ echo "  $(git -C "$DIR/src" log -1 --format='%h %s')"
 say "2/5  Settings"
 ENVF="$DIR/.env"
 if [ ! -f "$ENVF" ]; then
-    [ -f "$PROD_ENV" ] || die "no $PROD_ENV to read the provider key from"
-    key="$(sed -n 's/^RAG_LLM_API_KEY=//p' "$PROD_ENV" | tr -d '"'"'"'')"
-    base="$(sed -n 's/^RAG_LLM_BASE_URL=//p' "$PROD_ENV" | tr -d '"'"'"'')"
-    [ -n "$key" ] || die "RAG_LLM_API_KEY is empty in $PROD_ENV"
+    [ -n "$TEST_LLM_API_KEY" ] || die "set TEST_LLM_API_KEY to a provider key for this instance alone"
     umask 077
     {
         echo "# Test instance only. Keep off the repository."
         echo "AI_API_KEY=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-        echo "AI_LLM_BASE_URL=${base:-https://api.openai.com/v1}"
+        echo "AI_LLM_BASE_URL=$LLM_BASE_URL"
         echo "AI_LLM_MODEL=$MODEL"
-        echo "AI_LLM_API_KEY=$key"
+        echo "AI_LLM_API_KEY=$TEST_LLM_API_KEY"
         echo "AI_PORT=$PORT"
     } > "$ENVF"
     chmod 600 "$ENVF"
     echo "  written (mode 600): $ENVF"
+elif [ -n "$TEST_LLM_API_KEY" ]; then
+    umask 077
+    tmp="$(mktemp "$DIR/.env.XXXXXX")"
+    grep -v '^AI_LLM_API_KEY=' "$ENVF" > "$tmp"
+    echo "AI_LLM_API_KEY=$TEST_LLM_API_KEY" >> "$tmp"
+    chmod 600 "$tmp"
+    mv "$tmp" "$ENVF"
+    echo "  provider key replaced: $ENVF"
 else
     echo "  kept: $ENVF"
 fi
@@ -127,9 +139,11 @@ $DOMAIN {
 	}
 }
 BLOCK
-    if ! docker exec "$PROXY" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/tmp/ai-test-validate.log 2>&1; then
+    VLOG="$(mktemp)" || die "mktemp failed"
+    trap 'rm -f "$VLOG"' EXIT
+    if ! docker exec "$PROXY" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >"$VLOG" 2>&1; then
         cp -p "$BACKUP" "$CADDYFILE"
-        tail -20 /tmp/ai-test-validate.log
+        tail -20 "$VLOG"
         die "validation failed; Caddyfile restored, proxy never reloaded"
     fi
     echo "  validated"
