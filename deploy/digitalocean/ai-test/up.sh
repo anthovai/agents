@@ -3,7 +3,7 @@
 # production services and behind the Caddy that is already there.
 #
 #     scp -r deploy/digitalocean/ai-test root@<droplet>:/opt/kai-ai-test/deploy
-#     ssh root@<droplet> "TEST_LLM_API_KEY=... sh /opt/kai-ai-test/deploy/up.sh"
+#     ssh root@<droplet> "sh /opt/kai-ai-test/deploy/up.sh --key-stdin" < provider-key.txt
 #
 # What it touches, and what it does not:
 #
@@ -26,15 +26,22 @@ PROXY_NET="${PROXY_NET:-kai-services_default}"
 DOMAIN="${DOMAIN:-ai-test.152.42.177.130.sslip.io}"
 PORT="${PORT:-18083}"
 MODEL="${MODEL:-gpt-4o-mini}"
-# The provider key for this instance alone, given in the environment and
-# written only into its own mode-600 file. Not read from production's env
-# file: a test instance handed to another team should spend on a key that can
-# be capped and revoked without touching the production agent.
+# The provider key for this instance alone, read from stdin and written only
+# into its own mode-600 file. Not read from production's env file: a test
+# instance handed to another team should spend on a key that can be capped
+# and revoked without touching the production agent. Not taken as an argument
+# or variable either: those land in shell history and in `ps` on both ends.
 #
-#     TEST_LLM_API_KEY=... sh up.sh
+#     sh up.sh --key-stdin < provider-key.txt
 #
-# Given on a later run, it replaces the key in the existing file.
-TEST_LLM_API_KEY="${TEST_LLM_API_KEY:-}"
+# Given on a later run, it replaces the key in the existing file; without
+# --key-stdin the existing key is kept. (Opt-in, because over a plain
+# `ssh host "sh up.sh"` stdin is never a terminal and a read would hang.)
+TEST_LLM_API_KEY=""
+if [ "${1:-}" = "--key-stdin" ]; then
+    IFS= read -r TEST_LLM_API_KEY || true
+    TEST_LLM_API_KEY="$(printf '%s' "$TEST_LLM_API_KEY" | tr -d '\r \t')"
+fi
 LLM_BASE_URL="${LLM_BASE_URL:-https://api.openai.com/v1}"
 NAME=kai-ai-test
 MARK="# --- kai-ai-test (added by ai-test/up.sh) ---"
@@ -55,7 +62,7 @@ echo "  $(git -C "$DIR/src" log -1 --format='%h %s')"
 say "2/5  Settings"
 ENVF="$DIR/.env"
 if [ ! -f "$ENVF" ]; then
-    [ -n "$TEST_LLM_API_KEY" ] || die "set TEST_LLM_API_KEY to a provider key for this instance alone"
+    [ -n "$TEST_LLM_API_KEY" ] || die "give a provider key for this instance alone on stdin: sh up.sh --key-stdin < provider-key.txt"
     umask 077
     {
         echo "# Test instance only. Keep off the repository."
@@ -95,6 +102,7 @@ networks:
     name: $PROXY_NET
 YML
 
+unset TEST_LLM_API_KEY
 say "3/5  Container"
 docker compose -p kai-ai-test --env-file "$ENVF" \
     -f "$DIR/src/ai-service/docker-compose.test.yml" -f "$DIR/compose.override.yml" \
