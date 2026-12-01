@@ -41,6 +41,9 @@ TEST_LLM_API_KEY=""
 if [ "${1:-}" = "--key-stdin" ]; then
     IFS= read -r TEST_LLM_API_KEY || true
     TEST_LLM_API_KEY="$(printf '%s' "$TEST_LLM_API_KEY" | tr -d '\r \t')"
+    # Asked to replace the key and given none: stop, rather than carry on
+    # with the old key while the caller believes it was rotated.
+    [ -n "$TEST_LLM_API_KEY" ] || { echo "ERROR: --key-stdin given but no key on stdin; nothing changed" >&2; exit 1; }
 fi
 LLM_BASE_URL="${LLM_BASE_URL:-https://api.openai.com/v1}"
 NAME=kai-ai-test
