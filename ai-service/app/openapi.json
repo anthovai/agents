@@ -33,25 +33,322 @@
               "schema": {
                 "$ref": "#/components/schemas/LessonTaskRequest"
               },
-              "example": {
-                "contract": "2.0",
-                "task": "qa",
-                "language": "th",
-                "question": "ขั้นตอนการยืนยันตัวตนก่อนสอบมีอะไรบ้าง",
-                "user_ref": "lms-user-1042",
-                "course_ref": "SAFE-101",
-                "sources": [
-                  {
-                    "source_id": "doc-778",
-                    "title": "คู่มือการสอบออนไลน์",
-                    "locator": {
-                      "type": "page",
-                      "page": 4
-                    },
-                    "truncated": false,
-                    "text": "ก่อนเริ่มสอบ ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง"
+              "examples": {
+                "qa": {
+                  "summary": "Question answered from the material",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "qa",
+                    "language": "th",
+                    "user_ref": "lms-user-1042",
+                    "course_ref": "SAFE-101",
+                    "sources": [
+                      {
+                        "source_id": "doc-778",
+                        "title": "คู่มือการสอบออนไลน์",
+                        "locator": {
+                          "type": "page",
+                          "page": 4
+                        },
+                        "truncated": false,
+                        "text": "ก่อนเริ่มสอบ ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้องให้เห็นชื่อและรูปชัดเจน จากนั้นกดปุ่มยืนยันตัวตน ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้ หากไม่ผ่านสามารถลองใหม่ได้ 2 ครั้ง"
+                      },
+                      {
+                        "source_id": "ppt-031",
+                        "title": "สไลด์ปฐมนิเทศผู้สอบ",
+                        "locator": {
+                          "type": "slide",
+                          "slide": 7
+                        },
+                        "truncated": false,
+                        "text": "ระหว่างสอบห้ามออกจากหน้าจอสอบ หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                      },
+                      {
+                        "source_id": "vid-219",
+                        "title": "วิดีโอแนะนำการสอบ",
+                        "locator": {
+                          "type": "time",
+                          "start_seconds": 95,
+                          "end_seconds": 160
+                        },
+                        "truncated": true,
+                        "text": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว และผู้คุมสอบจะติดต่อกลับ"
+                      }
+                    ],
+                    "question": "ขั้นตอนการยืนยันตัวตนก่อนสอบมีอะไรบ้าง"
                   }
-                ]
+                },
+                "qa_insufficient": {
+                  "summary": "The material does not hold the answer: status insufficient, still HTTP 200",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "qa",
+                    "language": "th",
+                    "user_ref": "lms-user-1042",
+                    "course_ref": "SAFE-101",
+                    "sources": [
+                      {
+                        "source_id": "doc-778",
+                        "title": "คู่มือการสอบออนไลน์",
+                        "locator": {
+                          "type": "page",
+                          "page": 4
+                        },
+                        "truncated": false,
+                        "text": "ก่อนเริ่มสอบ ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้องให้เห็นชื่อและรูปชัดเจน จากนั้นกดปุ่มยืนยันตัวตน ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้ หากไม่ผ่านสามารถลองใหม่ได้ 2 ครั้ง"
+                      },
+                      {
+                        "source_id": "ppt-031",
+                        "title": "สไลด์ปฐมนิเทศผู้สอบ",
+                        "locator": {
+                          "type": "slide",
+                          "slide": 7
+                        },
+                        "truncated": false,
+                        "text": "ระหว่างสอบห้ามออกจากหน้าจอสอบ หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                      },
+                      {
+                        "source_id": "vid-219",
+                        "title": "วิดีโอแนะนำการสอบ",
+                        "locator": {
+                          "type": "time",
+                          "start_seconds": 95,
+                          "end_seconds": 160
+                        },
+                        "truncated": true,
+                        "text": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว และผู้คุมสอบจะติดต่อกลับ"
+                      }
+                    ],
+                    "question": "ค่าธรรมเนียมการสอบเท่าไร"
+                  }
+                },
+                "qa_english": {
+                  "summary": "Asked in English about Thai material",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "qa",
+                    "language": "auto",
+                    "user_ref": "lms-user-1042",
+                    "course_ref": "SAFE-101",
+                    "sources": [
+                      {
+                        "source_id": "doc-778",
+                        "title": "คู่มือการสอบออนไลน์",
+                        "locator": {
+                          "type": "page",
+                          "page": 4
+                        },
+                        "truncated": false,
+                        "text": "ก่อนเริ่มสอบ ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้องให้เห็นชื่อและรูปชัดเจน จากนั้นกดปุ่มยืนยันตัวตน ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้ หากไม่ผ่านสามารถลองใหม่ได้ 2 ครั้ง"
+                      },
+                      {
+                        "source_id": "ppt-031",
+                        "title": "สไลด์ปฐมนิเทศผู้สอบ",
+                        "locator": {
+                          "type": "slide",
+                          "slide": 7
+                        },
+                        "truncated": false,
+                        "text": "ระหว่างสอบห้ามออกจากหน้าจอสอบ หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                      },
+                      {
+                        "source_id": "vid-219",
+                        "title": "วิดีโอแนะนำการสอบ",
+                        "locator": {
+                          "type": "time",
+                          "start_seconds": 95,
+                          "end_seconds": 160
+                        },
+                        "truncated": true,
+                        "text": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว และผู้คุมสอบจะติดต่อกลับ"
+                      }
+                    ],
+                    "question": "What happens if I switch windows during the exam?"
+                  }
+                },
+                "summary": {
+                  "summary": "Summary of the lesson",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "summary",
+                    "language": "th",
+                    "user_ref": "lms-user-1042",
+                    "course_ref": "SAFE-101",
+                    "sources": [
+                      {
+                        "source_id": "doc-778",
+                        "title": "คู่มือการสอบออนไลน์",
+                        "locator": {
+                          "type": "page",
+                          "page": 4
+                        },
+                        "truncated": false,
+                        "text": "ก่อนเริ่มสอบ ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้องให้เห็นชื่อและรูปชัดเจน จากนั้นกดปุ่มยืนยันตัวตน ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้ หากไม่ผ่านสามารถลองใหม่ได้ 2 ครั้ง"
+                      },
+                      {
+                        "source_id": "ppt-031",
+                        "title": "สไลด์ปฐมนิเทศผู้สอบ",
+                        "locator": {
+                          "type": "slide",
+                          "slide": 7
+                        },
+                        "truncated": false,
+                        "text": "ระหว่างสอบห้ามออกจากหน้าจอสอบ หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                      },
+                      {
+                        "source_id": "vid-219",
+                        "title": "วิดีโอแนะนำการสอบ",
+                        "locator": {
+                          "type": "time",
+                          "start_seconds": 95,
+                          "end_seconds": 160
+                        },
+                        "truncated": true,
+                        "text": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว และผู้คุมสอบจะติดต่อกลับ"
+                      }
+                    ]
+                  }
+                },
+                "review_set": {
+                  "summary": "Review set: points, questions and answers",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "review_set",
+                    "language": "th",
+                    "user_ref": "lms-user-1042",
+                    "course_ref": "SAFE-101",
+                    "sources": [
+                      {
+                        "source_id": "doc-778",
+                        "title": "คู่มือการสอบออนไลน์",
+                        "locator": {
+                          "type": "page",
+                          "page": 4
+                        },
+                        "truncated": false,
+                        "text": "ก่อนเริ่มสอบ ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้องให้เห็นชื่อและรูปชัดเจน จากนั้นกดปุ่มยืนยันตัวตน ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้ หากไม่ผ่านสามารถลองใหม่ได้ 2 ครั้ง"
+                      },
+                      {
+                        "source_id": "ppt-031",
+                        "title": "สไลด์ปฐมนิเทศผู้สอบ",
+                        "locator": {
+                          "type": "slide",
+                          "slide": 7
+                        },
+                        "truncated": false,
+                        "text": "ระหว่างสอบห้ามออกจากหน้าจอสอบ หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                      },
+                      {
+                        "source_id": "vid-219",
+                        "title": "วิดีโอแนะนำการสอบ",
+                        "locator": {
+                          "type": "time",
+                          "start_seconds": 95,
+                          "end_seconds": 160
+                        },
+                        "truncated": true,
+                        "text": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว และผู้คุมสอบจะติดต่อกลับ"
+                      }
+                    ],
+                    "options": {
+                      "max_items": 2
+                    }
+                  }
+                },
+                "practice_questions": {
+                  "summary": "Practice questions, multiple choice and short answer",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "practice_questions",
+                    "language": "th",
+                    "user_ref": "lms-user-1042",
+                    "course_ref": "SAFE-101",
+                    "sources": [
+                      {
+                        "source_id": "doc-778",
+                        "title": "คู่มือการสอบออนไลน์",
+                        "locator": {
+                          "type": "page",
+                          "page": 4
+                        },
+                        "truncated": false,
+                        "text": "ก่อนเริ่มสอบ ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้องให้เห็นชื่อและรูปชัดเจน จากนั้นกดปุ่มยืนยันตัวตน ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้ หากไม่ผ่านสามารถลองใหม่ได้ 2 ครั้ง"
+                      },
+                      {
+                        "source_id": "ppt-031",
+                        "title": "สไลด์ปฐมนิเทศผู้สอบ",
+                        "locator": {
+                          "type": "slide",
+                          "slide": 7
+                        },
+                        "truncated": false,
+                        "text": "ระหว่างสอบห้ามออกจากหน้าจอสอบ หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                      },
+                      {
+                        "source_id": "vid-219",
+                        "title": "วิดีโอแนะนำการสอบ",
+                        "locator": {
+                          "type": "time",
+                          "start_seconds": 95,
+                          "end_seconds": 160
+                        },
+                        "truncated": true,
+                        "text": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว และผู้คุมสอบจะติดต่อกลับ"
+                      }
+                    ],
+                    "options": {
+                      "max_items": 2,
+                      "question_style": "mixed"
+                    }
+                  }
+                },
+                "lesson_plan": {
+                  "summary": "Draft lesson plan within the minutes given",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "lesson_plan",
+                    "language": "th",
+                    "user_ref": "lms-user-1042",
+                    "course_ref": "SAFE-101",
+                    "sources": [
+                      {
+                        "source_id": "doc-778",
+                        "title": "คู่มือการสอบออนไลน์",
+                        "locator": {
+                          "type": "page",
+                          "page": 4
+                        },
+                        "truncated": false,
+                        "text": "ก่อนเริ่มสอบ ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้องให้เห็นชื่อและรูปชัดเจน จากนั้นกดปุ่มยืนยันตัวตน ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้ หากไม่ผ่านสามารถลองใหม่ได้ 2 ครั้ง"
+                      },
+                      {
+                        "source_id": "ppt-031",
+                        "title": "สไลด์ปฐมนิเทศผู้สอบ",
+                        "locator": {
+                          "type": "slide",
+                          "slide": 7
+                        },
+                        "truncated": false,
+                        "text": "ระหว่างสอบห้ามออกจากหน้าจอสอบ หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                      },
+                      {
+                        "source_id": "vid-219",
+                        "title": "วิดีโอแนะนำการสอบ",
+                        "locator": {
+                          "type": "time",
+                          "start_seconds": 95,
+                          "end_seconds": 160
+                        },
+                        "truncated": true,
+                        "text": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว และผู้คุมสอบจะติดต่อกลับ"
+                      }
+                    ],
+                    "question": "ปฐมนิเทศผู้สอบใหม่",
+                    "options": {
+                      "duration_minutes": 45
+                    }
+                  }
+                }
               }
             }
           }
@@ -63,6 +360,373 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LessonTaskResponse"
+                },
+                "examples": {
+                  "qa": {
+                    "summary": "Question answered from the material",
+                    "value": {
+                      "ok": true,
+                      "task": "qa",
+                      "language": "th",
+                      "status": "answered",
+                      "answer": "ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง [1] แล้วระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้ [2] ระหว่างสอบหากกล้องไม่พบใบหน้านาน 90 วินาที การสอบจะถูกหยุดชั่วคราว [4]",
+                      "citations": [
+                        {
+                          "ref": 1,
+                          "source_id": "doc-778",
+                          "locator": {
+                            "type": "page",
+                            "page": 4
+                          },
+                          "quote": "ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง"
+                        },
+                        {
+                          "ref": 2,
+                          "source_id": "doc-778",
+                          "locator": {
+                            "type": "page",
+                            "page": 4
+                          },
+                          "quote": "ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้"
+                        },
+                        {
+                          "ref": 4,
+                          "source_id": "vid-219",
+                          "locator": {
+                            "type": "time",
+                            "end_seconds": 160,
+                            "start_seconds": 95
+                          },
+                          "quote": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว"
+                        }
+                      ],
+                      "used_truncated_sources": [
+                        "vid-219"
+                      ],
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-qa"
+                    }
+                  },
+                  "qa_insufficient": {
+                    "summary": "The material does not hold the answer: status insufficient, still HTTP 200",
+                    "value": {
+                      "ok": true,
+                      "task": "qa",
+                      "language": "th",
+                      "status": "insufficient",
+                      "answer": "เอกสารที่ส่งมาไม่มีข้อมูลเพียงพอที่จะตอบ: ค่าธรรมเนียมการสอบ",
+                      "citations": [],
+                      "missing": "ค่าธรรมเนียมการสอบ",
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-qa-insufficient"
+                    }
+                  },
+                  "qa_english": {
+                    "summary": "Asked in English about Thai material",
+                    "value": {
+                      "ok": true,
+                      "task": "qa",
+                      "language": "en",
+                      "status": "answered",
+                      "answer": "If you switch windows more than 3 times, the system alerts the proctor [3].",
+                      "citations": [
+                        {
+                          "ref": 3,
+                          "source_id": "ppt-031",
+                          "locator": {
+                            "type": "slide",
+                            "slide": 7
+                          },
+                          "quote": "หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                        }
+                      ],
+                      "used_truncated_sources": [],
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-qa-english"
+                    }
+                  },
+                  "summary": {
+                    "summary": "Summary of the lesson",
+                    "value": {
+                      "ok": true,
+                      "task": "summary",
+                      "language": "th",
+                      "status": "answered",
+                      "answer": "ก่อนสอบต้องแสดงบัตรประจำตัว [1] และผ่านการเทียบใบหน้า [2] ระหว่างสอบห้ามสลับหน้าต่างเกิน 3 ครั้ง [3] และต้องอยู่หน้ากล้องตลอด หากไม่พบใบหน้า 90 วินาทีการสอบจะหยุด [4]",
+                      "citations": [
+                        {
+                          "ref": 1,
+                          "source_id": "doc-778",
+                          "locator": {
+                            "type": "page",
+                            "page": 4
+                          },
+                          "quote": "ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง"
+                        },
+                        {
+                          "ref": 2,
+                          "source_id": "doc-778",
+                          "locator": {
+                            "type": "page",
+                            "page": 4
+                          },
+                          "quote": "ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้"
+                        },
+                        {
+                          "ref": 3,
+                          "source_id": "ppt-031",
+                          "locator": {
+                            "type": "slide",
+                            "slide": 7
+                          },
+                          "quote": "หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                        },
+                        {
+                          "ref": 4,
+                          "source_id": "vid-219",
+                          "locator": {
+                            "type": "time",
+                            "end_seconds": 160,
+                            "start_seconds": 95
+                          },
+                          "quote": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว"
+                        }
+                      ],
+                      "used_truncated_sources": [
+                        "vid-219"
+                      ],
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-summary"
+                    }
+                  },
+                  "review_set": {
+                    "summary": "Review set: points, questions and answers",
+                    "value": {
+                      "ok": true,
+                      "task": "review_set",
+                      "language": "th",
+                      "status": "answered",
+                      "answer": "ทบทวนกติกาก่อนและระหว่างสอบ",
+                      "citations": [
+                        {
+                          "ref": 1,
+                          "source_id": "doc-778",
+                          "locator": {
+                            "type": "page",
+                            "page": 4
+                          },
+                          "quote": "ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง"
+                        },
+                        {
+                          "ref": 3,
+                          "source_id": "ppt-031",
+                          "locator": {
+                            "type": "slide",
+                            "slide": 7
+                          },
+                          "quote": "หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                        }
+                      ],
+                      "used_truncated_sources": [],
+                      "items": [
+                        {
+                          "point": "ต้องแสดงบัตรก่อนสอบ",
+                          "question": "ก่อนเริ่มสอบต้องแสดงอะไรต่อกล้อง",
+                          "answer": "บัตรประจำตัว",
+                          "refs": [
+                            1
+                          ]
+                        },
+                        {
+                          "point": "การสลับหน้าต่างถูกนับ",
+                          "question": "สลับหน้าต่างเกินกี่ครั้งระบบจะแจ้งผู้คุมสอบ",
+                          "answer": "เกิน 3 ครั้ง",
+                          "refs": [
+                            3
+                          ]
+                        }
+                      ],
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-review-set"
+                    }
+                  },
+                  "practice_questions": {
+                    "summary": "Practice questions, multiple choice and short answer",
+                    "value": {
+                      "ok": true,
+                      "task": "practice_questions",
+                      "language": "th",
+                      "status": "answered",
+                      "answer": "",
+                      "citations": [
+                        {
+                          "ref": 2,
+                          "source_id": "doc-778",
+                          "locator": {
+                            "type": "page",
+                            "page": 4
+                          },
+                          "quote": "ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้"
+                        },
+                        {
+                          "ref": 4,
+                          "source_id": "vid-219",
+                          "locator": {
+                            "type": "time",
+                            "end_seconds": 160,
+                            "start_seconds": 95
+                          },
+                          "quote": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว"
+                        }
+                      ],
+                      "used_truncated_sources": [
+                        "vid-219"
+                      ],
+                      "items": [
+                        {
+                          "style": "multiple_choice",
+                          "question": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนานเท่าไร การสอบจะถูกหยุดชั่วคราว",
+                          "explanation": "วิดีโอแนะนำระบุ 90 วินาที",
+                          "refs": [
+                            4
+                          ],
+                          "choices": [
+                            "30 วินาที",
+                            "90 วินาที",
+                            "5 นาที"
+                          ],
+                          "answer_index": 1
+                        },
+                        {
+                          "style": "short_answer",
+                          "question": "ระบบเทียบใบหน้าผู้สอบกับอะไร",
+                          "explanation": "ตามคู่มือการสอบ",
+                          "refs": [
+                            2
+                          ],
+                          "answer": "ภาพที่ลงทะเบียนไว้"
+                        }
+                      ],
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-practice-questions"
+                    }
+                  },
+                  "lesson_plan": {
+                    "summary": "Draft lesson plan within the minutes given",
+                    "value": {
+                      "ok": true,
+                      "task": "lesson_plan",
+                      "language": "th",
+                      "status": "answered",
+                      "answer": "แผนปฐมนิเทศเรื่องกติกาการสอบออนไลน์",
+                      "citations": [
+                        {
+                          "ref": 1,
+                          "source_id": "doc-778",
+                          "locator": {
+                            "type": "page",
+                            "page": 4
+                          },
+                          "quote": "ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง"
+                        },
+                        {
+                          "ref": 2,
+                          "source_id": "doc-778",
+                          "locator": {
+                            "type": "page",
+                            "page": 4
+                          },
+                          "quote": "ระบบจะเทียบใบหน้ากับภาพที่ลงทะเบียนไว้"
+                        },
+                        {
+                          "ref": 3,
+                          "source_id": "ppt-031",
+                          "locator": {
+                            "type": "slide",
+                            "slide": 7
+                          },
+                          "quote": "หากสลับหน้าต่างเกิน 3 ครั้ง ระบบจะแจ้งผู้คุมสอบ"
+                        },
+                        {
+                          "ref": 4,
+                          "source_id": "vid-219",
+                          "locator": {
+                            "type": "time",
+                            "end_seconds": 160,
+                            "start_seconds": 95
+                          },
+                          "quote": "ถ้ากล้องไม่พบใบหน้าต่อเนื่องนาน 90 วินาที การสอบจะถูกหยุดชั่วคราว"
+                        }
+                      ],
+                      "used_truncated_sources": [
+                        "vid-219"
+                      ],
+                      "items": {
+                        "objectives": [
+                          {
+                            "text": "ผู้เรียนอธิบายขั้นตอนยืนยันตัวตนก่อนสอบได้",
+                            "refs": [
+                              1,
+                              2
+                            ]
+                          },
+                          {
+                            "text": "ผู้เรียนบอกพฤติกรรมที่ระบบแจ้งผู้คุมสอบได้",
+                            "refs": [
+                              3,
+                              4
+                            ]
+                          }
+                        ],
+                        "assessment": [
+                          {
+                            "text": "ให้ผู้เรียนเรียงขั้นตอนก่อนสอบ",
+                            "refs": [
+                              1,
+                              2
+                            ]
+                          }
+                        ],
+                        "activities": [
+                          {
+                            "title": "บรรยายขั้นตอนก่อนสอบ",
+                            "minutes": 15,
+                            "description": "อธิบายการแสดงบัตรและการเทียบใบหน้า",
+                            "refs": [
+                              1,
+                              2
+                            ]
+                          },
+                          {
+                            "title": "สาธิตระหว่างสอบ",
+                            "minutes": 20,
+                            "description": "สาธิตการสลับหน้าต่างและการออกนอกกล้อง",
+                            "refs": [
+                              3,
+                              4
+                            ]
+                          },
+                          {
+                            "title": "ถามตอบ",
+                            "minutes": 10,
+                            "description": "ตอบข้อสงสัย",
+                            "refs": [
+                              1
+                            ]
+                          }
+                        ]
+                      },
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-lesson-plan"
+                    }
+                  }
                 }
               }
             }
@@ -119,12 +783,270 @@
       "post": {
         "summary": "A report, an answer, a watch list or recommendations from statistics the LMS computed",
         "description": "No figure the LMS did not send appears in the result: every number in a section must equal a value sent, or one in derived (computed here, with its formula). Dates of the period, in both the Gregorian and Buddhist year, and figures quoted in labels, definitions and references may also appear. Levels of expertise come only from skill_gaps.",
+        "parameters": [
+          {
+            "name": "X-Request-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,100}$"
+            },
+            "description": "Echoed back in the response header and body. Generated when absent."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AnalyticsRequest"
+              },
+              "examples": {
+                "report": {
+                  "summary": "Quarterly report; every figure traced to the ids it came from",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "report",
+                    "language": "th",
+                    "user_ref": "hr-manager-7",
+                    "scope": {
+                      "label": "ฝ่ายปฏิบัติการ",
+                      "ref": "dept-ops"
+                    },
+                    "period": {
+                      "from": "2026-07-01",
+                      "to": "2026-09-30",
+                      "label": "ไตรมาส 3"
+                    },
+                    "metrics": [
+                      {
+                        "metric_id": "enrolled",
+                        "label": "จำนวนลงทะเบียน",
+                        "value": 420,
+                        "unit": "คน",
+                        "definition": "ผู้ใช้ที่ลงทะเบียนอย่างน้อยหนึ่งคอร์สในช่วงเวลา"
+                      },
+                      {
+                        "metric_id": "completed",
+                        "label": "จำนวนเรียนจบ",
+                        "value": 301,
+                        "unit": "คน",
+                        "definition": "ผู้ใช้ที่เรียนจบทุกคอร์สที่ลงทะเบียน"
+                      },
+                      {
+                        "metric_id": "overdue",
+                        "label": "คอร์สเลยกำหนด",
+                        "value": 37,
+                        "unit": "คอร์ส-ผู้ใช้",
+                        "definition": "การลงทะเบียนที่ผ่านกำหนดและยังไม่จบ"
+                      }
+                    ],
+                    "ratios": [
+                      {
+                        "ratio_id": "completion_rate",
+                        "label": "อัตราเรียนจบ",
+                        "numerator": "completed",
+                        "denominator": "enrolled"
+                      }
+                    ],
+                    "series": [
+                      {
+                        "series_id": "monthly_completed",
+                        "label": "เรียนจบรายเดือน",
+                        "unit": "คน",
+                        "points": [
+                          {
+                            "period": "2026-07",
+                            "value": 88
+                          },
+                          {
+                            "period": "2026-08",
+                            "value": 102
+                          },
+                          {
+                            "period": "2026-09",
+                            "value": 111
+                          }
+                        ]
+                      }
+                    ],
+                    "skill_gaps": [
+                      {
+                        "skill_id": "sk-12",
+                        "skill": "ความปลอดภัยงานไฟฟ้า",
+                        "required_level": 3,
+                        "current_level": 2,
+                        "level_scale": "1-4 ตามกรอบสมรรถนะ",
+                        "people_below": 64,
+                        "people_assessed": 160
+                      }
+                    ]
+                  }
+                },
+                "watchlist": {
+                  "summary": "What to keep an eye on",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "watchlist",
+                    "language": "th",
+                    "user_ref": "hr-manager-7",
+                    "scope": {
+                      "label": "ฝ่ายปฏิบัติการ",
+                      "ref": "dept-ops"
+                    },
+                    "period": {
+                      "from": "2026-07-01",
+                      "to": "2026-09-30",
+                      "label": "ไตรมาส 3"
+                    },
+                    "metrics": [
+                      {
+                        "metric_id": "enrolled",
+                        "label": "จำนวนลงทะเบียน",
+                        "value": 420,
+                        "unit": "คน",
+                        "definition": "ผู้ใช้ที่ลงทะเบียนอย่างน้อยหนึ่งคอร์สในช่วงเวลา"
+                      },
+                      {
+                        "metric_id": "completed",
+                        "label": "จำนวนเรียนจบ",
+                        "value": 301,
+                        "unit": "คน",
+                        "definition": "ผู้ใช้ที่เรียนจบทุกคอร์สที่ลงทะเบียน"
+                      },
+                      {
+                        "metric_id": "overdue",
+                        "label": "คอร์สเลยกำหนด",
+                        "value": 37,
+                        "unit": "คอร์ส-ผู้ใช้",
+                        "definition": "การลงทะเบียนที่ผ่านกำหนดและยังไม่จบ"
+                      }
+                    ],
+                    "ratios": [
+                      {
+                        "ratio_id": "completion_rate",
+                        "label": "อัตราเรียนจบ",
+                        "numerator": "completed",
+                        "denominator": "enrolled"
+                      }
+                    ],
+                    "series": [
+                      {
+                        "series_id": "monthly_completed",
+                        "label": "เรียนจบรายเดือน",
+                        "unit": "คน",
+                        "points": [
+                          {
+                            "period": "2026-07",
+                            "value": 88
+                          },
+                          {
+                            "period": "2026-08",
+                            "value": 102
+                          },
+                          {
+                            "period": "2026-09",
+                            "value": 111
+                          }
+                        ]
+                      }
+                    ],
+                    "skill_gaps": [
+                      {
+                        "skill_id": "sk-12",
+                        "skill": "ความปลอดภัยงานไฟฟ้า",
+                        "required_level": 3,
+                        "current_level": 2,
+                        "level_scale": "1-4 ตามกรอบสมรรถนะ",
+                        "people_below": 64,
+                        "people_assessed": 160
+                      }
+                    ]
+                  }
+                },
+                "answer_insufficient": {
+                  "summary": "A question the statistics cannot answer: status insufficient, still HTTP 200",
+                  "value": {
+                    "contract": "2.0",
+                    "task": "answer",
+                    "language": "th",
+                    "user_ref": "hr-manager-7",
+                    "scope": {
+                      "label": "ฝ่ายปฏิบัติการ",
+                      "ref": "dept-ops"
+                    },
+                    "period": {
+                      "from": "2026-07-01",
+                      "to": "2026-09-30",
+                      "label": "ไตรมาส 3"
+                    },
+                    "metrics": [
+                      {
+                        "metric_id": "enrolled",
+                        "label": "จำนวนลงทะเบียน",
+                        "value": 420,
+                        "unit": "คน",
+                        "definition": "ผู้ใช้ที่ลงทะเบียนอย่างน้อยหนึ่งคอร์สในช่วงเวลา"
+                      },
+                      {
+                        "metric_id": "completed",
+                        "label": "จำนวนเรียนจบ",
+                        "value": 301,
+                        "unit": "คน",
+                        "definition": "ผู้ใช้ที่เรียนจบทุกคอร์สที่ลงทะเบียน"
+                      },
+                      {
+                        "metric_id": "overdue",
+                        "label": "คอร์สเลยกำหนด",
+                        "value": 37,
+                        "unit": "คอร์ส-ผู้ใช้",
+                        "definition": "การลงทะเบียนที่ผ่านกำหนดและยังไม่จบ"
+                      }
+                    ],
+                    "ratios": [
+                      {
+                        "ratio_id": "completion_rate",
+                        "label": "อัตราเรียนจบ",
+                        "numerator": "completed",
+                        "denominator": "enrolled"
+                      }
+                    ],
+                    "series": [
+                      {
+                        "series_id": "monthly_completed",
+                        "label": "เรียนจบรายเดือน",
+                        "unit": "คน",
+                        "points": [
+                          {
+                            "period": "2026-07",
+                            "value": 88
+                          },
+                          {
+                            "period": "2026-08",
+                            "value": 102
+                          },
+                          {
+                            "period": "2026-09",
+                            "value": 111
+                          }
+                        ]
+                      }
+                    ],
+                    "skill_gaps": [
+                      {
+                        "skill_id": "sk-12",
+                        "skill": "ความปลอดภัยงานไฟฟ้า",
+                        "required_level": 3,
+                        "current_level": 2,
+                        "level_scale": "1-4 ตามกรอบสมรรถนะ",
+                        "people_below": 64,
+                        "people_assessed": 160
+                      }
+                    ],
+                    "question": "ค่าใช้จ่ายการอบรมต่อคนเท่าไร"
+                  }
+                }
               }
             }
           }
@@ -136,6 +1058,281 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AnalyticsResponse"
+                },
+                "examples": {
+                  "report": {
+                    "summary": "Quarterly report; every figure traced to the ids it came from",
+                    "value": {
+                      "ok": true,
+                      "task": "report",
+                      "language": "th",
+                      "status": "answered",
+                      "sections": [
+                        {
+                          "heading": "ภาพรวม",
+                          "text": "ไตรมาส 3 มีผู้ลงทะเบียน 420 คน เรียนจบ 301 คน คิดเป็น 71.7%",
+                          "refs": [
+                            "enrolled",
+                            "completed",
+                            "completion_rate"
+                          ],
+                          "figures": [
+                            {
+                              "value": "420",
+                              "sources": [
+                                "enrolled"
+                              ]
+                            },
+                            {
+                              "value": "301",
+                              "sources": [
+                                "completed"
+                              ]
+                            },
+                            {
+                              "value": "71.7",
+                              "sources": [
+                                "completion_rate"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "heading": "แนวโน้ม",
+                          "text": "ผู้เรียนจบรายเดือนเพิ่มจาก 88 คนในเดือนกรกฎาคมเป็น 111 คนในเดือนกันยายน",
+                          "refs": [
+                            "monthly_completed"
+                          ],
+                          "figures": [
+                            {
+                              "value": "88",
+                              "sources": [
+                                "monthly_completed"
+                              ]
+                            },
+                            {
+                              "value": "111",
+                              "sources": [
+                                "monthly_completed"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "heading": "ช่องว่างทักษะ",
+                          "text": "ความปลอดภัยงานไฟฟ้า ระดับปัจจุบัน 2 ต่ำกว่าระดับที่ต้องการ 3 ผู้ต่ำกว่าเกณฑ์ 64 จาก 160 คนที่ประเมิน",
+                          "refs": [
+                            "sk-12"
+                          ],
+                          "figures": [
+                            {
+                              "value": "2",
+                              "sources": [
+                                "sk-12"
+                              ]
+                            },
+                            {
+                              "value": "3",
+                              "sources": [
+                                "sk-12"
+                              ]
+                            },
+                            {
+                              "value": "64",
+                              "sources": [
+                                "sk-12"
+                              ]
+                            },
+                            {
+                              "value": "160",
+                              "sources": [
+                                "sk-12"
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "derived": [
+                        {
+                          "id": "completion_rate",
+                          "label": "อัตราเรียนจบ",
+                          "value": 71.7,
+                          "unit": "%",
+                          "formula": "completed / enrolled x 100"
+                        },
+                        {
+                          "id": "monthly_completed.change",
+                          "label": "เรียนจบรายเดือน: change",
+                          "value": 23,
+                          "unit": "คน",
+                          "direction": "up",
+                          "formula": "2026-09 - 2026-07"
+                        },
+                        {
+                          "id": "monthly_completed.change_pct",
+                          "label": "เรียนจบรายเดือน: change in percent",
+                          "value": 26.1,
+                          "unit": "%",
+                          "direction": "up",
+                          "formula": "(2026-09 - 2026-07) / 2026-07 x 100"
+                        },
+                        {
+                          "id": "sk-12.gap",
+                          "label": "ความปลอดภัยงานไฟฟ้า: gap",
+                          "value": 1,
+                          "unit": "levels",
+                          "formula": "required_level - current_level"
+                        },
+                        {
+                          "id": "sk-12.below_pct",
+                          "label": "ความปลอดภัยงานไฟฟ้า: share below the required level",
+                          "value": 40,
+                          "unit": "%",
+                          "formula": "people_below / people_assessed x 100"
+                        }
+                      ],
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-report"
+                    }
+                  },
+                  "watchlist": {
+                    "summary": "What to keep an eye on",
+                    "value": {
+                      "ok": true,
+                      "task": "watchlist",
+                      "language": "th",
+                      "status": "answered",
+                      "sections": [
+                        {
+                          "heading": "คอร์สเลยกำหนด",
+                          "text": "มีการลงทะเบียนที่เลยกำหนดและยังไม่จบ 37 รายการ ควรติดตามกับหัวหน้างาน",
+                          "refs": [
+                            "overdue"
+                          ],
+                          "figures": [
+                            {
+                              "value": "37",
+                              "sources": [
+                                "overdue"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "heading": "ความปลอดภัยงานไฟฟ้า",
+                          "text": "ผู้ต่ำกว่าเกณฑ์ 64 คน เป็นทักษะด้านความปลอดภัยจึงควรติดตามก่อน",
+                          "refs": [
+                            "sk-12"
+                          ],
+                          "figures": [
+                            {
+                              "value": "64",
+                              "sources": [
+                                "sk-12"
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "derived": [
+                        {
+                          "id": "completion_rate",
+                          "label": "อัตราเรียนจบ",
+                          "value": 71.7,
+                          "unit": "%",
+                          "formula": "completed / enrolled x 100"
+                        },
+                        {
+                          "id": "monthly_completed.change",
+                          "label": "เรียนจบรายเดือน: change",
+                          "value": 23,
+                          "unit": "คน",
+                          "direction": "up",
+                          "formula": "2026-09 - 2026-07"
+                        },
+                        {
+                          "id": "monthly_completed.change_pct",
+                          "label": "เรียนจบรายเดือน: change in percent",
+                          "value": 26.1,
+                          "unit": "%",
+                          "direction": "up",
+                          "formula": "(2026-09 - 2026-07) / 2026-07 x 100"
+                        },
+                        {
+                          "id": "sk-12.gap",
+                          "label": "ความปลอดภัยงานไฟฟ้า: gap",
+                          "value": 1,
+                          "unit": "levels",
+                          "formula": "required_level - current_level"
+                        },
+                        {
+                          "id": "sk-12.below_pct",
+                          "label": "ความปลอดภัยงานไฟฟ้า: share below the required level",
+                          "value": 40,
+                          "unit": "%",
+                          "formula": "people_below / people_assessed x 100"
+                        }
+                      ],
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-watchlist"
+                    }
+                  },
+                  "answer_insufficient": {
+                    "summary": "A question the statistics cannot answer: status insufficient, still HTTP 200",
+                    "value": {
+                      "ok": true,
+                      "task": "answer",
+                      "language": "th",
+                      "status": "insufficient",
+                      "sections": [],
+                      "derived": [
+                        {
+                          "id": "completion_rate",
+                          "label": "อัตราเรียนจบ",
+                          "value": 71.7,
+                          "unit": "%",
+                          "formula": "completed / enrolled x 100"
+                        },
+                        {
+                          "id": "monthly_completed.change",
+                          "label": "เรียนจบรายเดือน: change",
+                          "value": 23,
+                          "unit": "คน",
+                          "direction": "up",
+                          "formula": "2026-09 - 2026-07"
+                        },
+                        {
+                          "id": "monthly_completed.change_pct",
+                          "label": "เรียนจบรายเดือน: change in percent",
+                          "value": 26.1,
+                          "unit": "%",
+                          "direction": "up",
+                          "formula": "(2026-09 - 2026-07) / 2026-07 x 100"
+                        },
+                        {
+                          "id": "sk-12.gap",
+                          "label": "ความปลอดภัยงานไฟฟ้า: gap",
+                          "value": 1,
+                          "unit": "levels",
+                          "formula": "required_level - current_level"
+                        },
+                        {
+                          "id": "sk-12.below_pct",
+                          "label": "ความปลอดภัยงานไฟฟ้า: share below the required level",
+                          "value": 40,
+                          "unit": "%",
+                          "formula": "people_below / people_assessed x 100"
+                        }
+                      ],
+                      "answer": "ข้อมูลสถิติที่ส่งมาไม่เพียงพอ: ข้อมูลค่าใช้จ่ายการอบรม",
+                      "missing": "ข้อมูลค่าใช้จ่ายการอบรม",
+                      "model": "gpt-4o-mini",
+                      "contract": "2.0",
+                      "request_id": "lms-answer-insufficient"
+                    }
+                  }
                 }
               }
             }
@@ -183,6 +1380,14 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "ok": false,
+              "error": {
+                "code": "invalid_payload",
+                "message": "sources[0].locator.page: is out of range"
+              },
+              "request_id": "lms-7f3a"
             }
           }
         }
