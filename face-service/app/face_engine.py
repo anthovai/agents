@@ -34,7 +34,8 @@ class DetectedFace:
     bbox: tuple[float, float, float, float]
     det_score: float
     # Head pose in degrees (pitch, yaw, roll), estimated from the five YuNet
-    # landmarks. yaw > 0 -> subject turned to their own left on the raw frame.
+    # landmarks. yaw > 0 -> subject turned to their own left on the raw frame;
+    # pitch > 0 -> looking up, near 0 facing the camera.
     pose: tuple[float, float, float]
     landmarks: np.ndarray          # shape (5, 2)
 
@@ -133,6 +134,14 @@ def _estimate_pose(landmarks: np.ndarray, shape: tuple[int, int]) -> tuple[float
         pitch = np.degrees(np.arctan2(-rmat[1, 2], rmat[1, 1]))
         yaw = np.degrees(np.arctan2(-rmat[2, 0], sy))
         roll = 0.0
+
+    # The model points above have y pointing up; image coordinates have it
+    # pointing down. That is a half turn about x built into every solution,
+    # and it lands in pitch alone (yaw and roll are read from the first
+    # column, which a turn about x leaves as it was): a face looking straight
+    # at the camera came back as pitch -179. Take the half turn out, and turn
+    # the sign so that looking up reads positive, wrapped into (-180, 180].
+    pitch = (180.0 - pitch + 180.0) % 360.0 - 180.0
 
     # solvePnP measures the head's rotation relative to the camera; the sign of
     # yaw is flipped so that "subject turned to their own left" reads positive,

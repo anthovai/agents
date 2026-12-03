@@ -114,3 +114,34 @@ def test_a_face_turned_to_its_own_left_reads_as_positive_yaw():
 def test_cosine_similarity_of_identical_vectors_is_one():
     v = np.array([0.6, 0.8], dtype=np.float32)
     assert face_engine.cosine_similarity(v, v) == pytest.approx(1.0)
+
+
+_FRONTAL = np.array([
+    [270.0, 220.0],   # right eye
+    [370.0, 220.0],   # left eye
+    [320.0, 280.0],   # nose tip
+    [280.0, 330.0],   # right mouth corner
+    [360.0, 330.0],   # left mouth corner
+], dtype=np.float32)
+
+
+def test_a_face_looking_at_the_camera_has_pitch_near_zero():
+    """It came back as -179: the model points have y up, the image has y
+    down, and the half turn between them landed in pitch."""
+    pitch, _, _ = face_engine._estimate_pose(_FRONTAL, (480, 640))
+    assert abs(pitch) < 10
+
+
+def test_looking_up_is_positive_pitch_and_down_is_negative():
+    up, down = _FRONTAL.copy(), _FRONTAL.copy()
+    up[2, 1] -= 30     # the nose tip rises toward the eyes
+    down[2, 1] += 30   # and falls toward the mouth
+    assert face_engine._estimate_pose(up, (480, 640))[0] > 10
+    assert face_engine._estimate_pose(down, (480, 640))[0] < -10
+
+
+def test_fixing_pitch_leaves_yaw_alone():
+    turned = _FRONTAL.copy()
+    turned[2, 0] -= 30
+    _, yaw, _ = face_engine._estimate_pose(turned, (480, 640))
+    assert yaw < -10    # the same reading as before the pitch fix

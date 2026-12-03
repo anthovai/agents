@@ -34,6 +34,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from . import learner_glossary
+
 # Below this many characters, a shared run is coincidence. Measured on a set
 # of fourteen questions, which is small: it separates them with a gap on
 # either side, and it should be recomputed against questions real learners
@@ -63,9 +65,14 @@ class Assessment:
     in_scope: bool
     longest_match: str = ""
     terms: list[str] = field(default_factory=list)
+    # English stems from app.learner_glossary that the catalogue contains:
+    # a Thai topic word reaching an English catalogue.
+    anchors: list[str] = field(default_factory=list)
 
     def why(self) -> str:
         if self.in_scope:
+            if len(self.longest_match) < MIN_RUN and self.anchors:
+                return f"คำหัวข้อในคำถามตรงกับคลังข้อมูลภาษาอังกฤษ: {self.anchors!r}"
             return f"พบข้อความตรงกับคลังข้อมูล: {self.longest_match!r}"
         if not self.longest_match:
             return "ไม่มีข้อความใดในคำถามตรงกับคลังข้อมูลเลย"
@@ -125,9 +132,13 @@ def assess(question: str, corpus: str) -> Assessment:
     :param corpus: from :func:`corpus_text`
     """
     match = longest_shared(question, corpus)
-    if len(match) < MIN_RUN:
+    # Only the stems this catalogue actually contains: one that is absent
+    # would let a question through to retrieval that then finds nothing.
+    anchors = [a for a in learner_glossary.anchors(question) if a in corpus]
+    if len(match) < MIN_RUN and not anchors:
         return Assessment(in_scope=False, longest_match=match)
-    return Assessment(in_scope=True, longest_match=match, terms=grams(question))
+    return Assessment(in_scope=True, longest_match=match, terms=grams(question),
+                      anchors=anchors)
 
 
 # Openings and pleasantries, which are not questions about the catalogue and
@@ -180,3 +191,15 @@ def query(assessment: Assessment) -> str:
     this code does not segment.
     """
     return " OR ".join(f'"{term}"' for term in assessment.terms)
+
+
+def anchor_query(assessment: Assessment) -> str:
+    """The FTS5 expression for the English stems alone, or "" if none.
+
+    Run on its own, ahead of :func:`query`, not OR-ed into it. Measured on an
+    all-English catalogue of 1,830 courses: OR-ed in, "safety" was one term
+    among hundreds of Thai windows, and the pages whose Thai shares "หลักสูตร"
+    with the question took three of the four places; run first, all four
+    places were safety courses.
+    """
+    return " OR ".join(f'"{a}"' for a in assessment.anchors)

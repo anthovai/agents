@@ -372,6 +372,26 @@ def learner_health() -> dict:
             "build": store.meta()}
 
 
+def _learner_hits(store, assessment) -> list[dict]:
+    """What to put in front of the model: the chunks found by the English a
+    Thai topic word stands for first, then those sharing the question's own
+    wording, without repeats, up to RAG_CONTEXT_CHUNKS."""
+    sql = """SELECT c.chunk_id, c.kind, c.ref, c.title, c.text,
+                    bm25(chunk_fts, 10.0, 3.0) AS score
+             FROM chunk_fts JOIN chunk c ON c.rowid = chunk_fts.rowid
+             WHERE chunk_fts MATCH ? ORDER BY score LIMIT ?"""
+    hits: list[dict] = []
+    for expression in (learner_scope.anchor_query(assessment),
+                       learner_scope.query(assessment)):
+        if not expression or len(hits) >= config.CONTEXT_CHUNKS:
+            continue
+        seen = {h["chunk_id"] for h in hits}
+        for row in store.db.execute(sql, (expression, config.CONTEXT_CHUNKS)):
+            if row["chunk_id"] not in seen and len(hits) < config.CONTEXT_CHUNKS:
+                hits.append(dict(row))
+    return hits
+
+
 @app.post("/learner/ask", response_model=None,
           dependencies=[Depends(auth.require_key_and_allowance)])
 def learner_ask(body: dict) -> JSONResponse | dict:
@@ -415,13 +435,7 @@ def learner_ask(body: dict) -> JSONResponse | dict:
              "why": assessment.why()},
             status_code=400)
 
-    rows = store.db.execute(
-        """SELECT c.chunk_id, c.kind, c.ref, c.title, c.text,
-                  bm25(chunk_fts, 10.0, 3.0) AS score
-           FROM chunk_fts JOIN chunk c ON c.rowid = chunk_fts.rowid
-           WHERE chunk_fts MATCH ? ORDER BY score LIMIT ?""",
-        (learner_scope.query(assessment), config.CONTEXT_CHUNKS)).fetchall()
-    hits = [dict(r) for r in rows]
+    hits = _learner_hits(store, assessment)
     if not hits:
         return JSONResponse(
             {"ok": False, "code": "no_material",
