@@ -170,6 +170,12 @@ services:
       AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-4}
     # Stores nothing: no volume. The rate limit is counted in one process,
     # which is what the image runs.
+    # Rotated, because the droplet sets no default and a health check every
+    # 30 s alone is a line a minute forever. 50MB at most; the lines hold ids,
+    # sizes and outcomes, never what was sent.
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
     ports:
       - "127.0.0.1:18084:9100"
     healthcheck:
