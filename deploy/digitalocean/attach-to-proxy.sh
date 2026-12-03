@@ -22,6 +22,7 @@ PROXY="${PROXY:-proxy}"
 DOMAIN="${DOMAIN:-152.42.177.130.sslip.io}"
 AGENT="${AGENT:-kai-services-agent-1}"
 FACE="${FACE:-kai-services-face-1}"
+AI="${AI:-kai-services-ai-1}"
 MARK="# --- kai-services (added by attach-to-proxy.sh) ---"
 
 say()  { printf '\n\033[1m== %s\033[0m\n' "$1"; }
@@ -33,7 +34,7 @@ say "1/6  Checking what is there"
 # --------------------------------------------------------------------------
 docker inspect "$PROXY" >/dev/null 2>&1 || die "no container called '$PROXY'"
 
-for c in "$AGENT" "$FACE"; do
+for c in "$AGENT" "$FACE" "$AI"; do
     state="$(docker inspect "$c" --format '{{.State.Status}}' 2>/dev/null || echo missing)"
     [ "$state" = "running" ] || die "$c is '$state' — start it before attaching it to the proxy"
     echo "  $c: running"
@@ -50,7 +51,7 @@ NET="$(docker inspect "$PROXY" --format '{{range $k, $v := .NetworkSettings.Netw
 [ -n "$NET" ] || die "could not read the proxy's network"
 echo "  network: $NET"
 
-for c in "$AGENT" "$FACE"; do
+for c in "$AGENT" "$FACE" "$AI"; do
     if docker inspect "$c" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' | grep -qw "$NET"; then
         echo "  $c: already on it"
     else
@@ -106,6 +107,7 @@ $MARK
 #
 #   https://$DOMAIN/agent/*  -> the LMS assistant
 #   https://$DOMAIN/face/*   -> the face recognition service
+#   https://$DOMAIN/ai/*     -> lesson tasks and reports from statistics
 $DOMAIN {
 	handle_path /agent/* {
 		reverse_proxy $AGENT:9200 {
@@ -123,6 +125,20 @@ $DOMAIN {
 		reverse_proxy $FACE:9000 {
 			transport http {
 				response_header_timeout 120s
+			}
+		}
+	}
+
+	handle_path /ai/* {
+		# Lesson tasks and reports (contract 2.0). Bodies up to the service's
+		# own 2 MB limit, so its named 413 is what an oversized one gets.
+		request_body {
+			max_size 3MB
+		}
+		reverse_proxy $AI:9100 {
+			# Above the service's own 300 s model timeout.
+			transport http {
+				response_header_timeout 330s
 			}
 		}
 	}

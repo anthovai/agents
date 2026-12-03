@@ -1,4 +1,5 @@
-# Face recognition and the agent, on one droplet, behind one reverse proxy.
+# Face recognition, the agent and the AI service, on one droplet, behind one
+# reverse proxy.
 #
 # Run it from the repository root:
 #   docker compose -f deploy/digitalocean/docker-compose.yml \
@@ -21,6 +22,9 @@
 # have taken every other site on the box down.
 #
 # See PROXY.md for the block to add to the existing proxy's config.
+#
+# The AI service (lesson tasks and analytics reports, contract 2.0) is on
+# 18084: 18083 is the test instance's, which runs beside this stack.
 #
 # The loopback ports are 18081 and 18082 rather than the 9000 and 9200 the
 # services default to. Both defaults are heavily used: 9000 belongs to MinIO,
@@ -148,6 +152,40 @@ services:
           # sizing.
           cpus: "0.5"
           memory: 512M
+
+  ai:
+    build:
+      context: ../../ai-service
+    restart: unless-stopped
+    environment:
+      # What the LMS back end sends as X-Proctor-Key. Required: the /v2
+      # endpoints answer 503 without one rather than opening up.
+      AI_API_KEY: ${AI_API_KEY:?set AI_API_KEY in deploy/digitalocean/.env}
+      AI_LLM_BASE_URL: ${AI_LLM_BASE_URL:-https://api.openai.com/v1}
+      AI_LLM_MODEL: ${AI_LLM_MODEL:-gpt-4o-mini}
+      AI_MODEL_LESSON: ${AI_MODEL_LESSON:-}
+      AI_LLM_API_KEY: ${AI_LLM_API_KEY:?set AI_LLM_API_KEY in deploy/digitalocean/.env}
+      AI_TIMEOUT: ${AI_TIMEOUT:-300}
+      AI_RATE_PER_MINUTE: ${AI_RATE_PER_MINUTE:-30}
+      AI_MAX_CONCURRENT: ${AI_MAX_CONCURRENT:-4}
+    # Stores nothing: no volume. The rate limit is counted in one process,
+    # which is what the image runs.
+    ports:
+      - "127.0.0.1:18084:9100"
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request;urllib.request.urlopen('http://localhost:9100/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          # Waits on the model provider; about 70MB resident in the test
+          # instance. A runaway guard on a box with little memory to spare.
+          cpus: "0.5"
+          memory: 256M
 
 volumes:
   agent-chats:
