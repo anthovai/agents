@@ -53,6 +53,10 @@ services:
       - ../../deliverables/face-recognition/models:/app/models:ro
     ports:
       - "127.0.0.1:18081:9000"
+    # Rotated: the droplet sets no default. 10MB x 5 at most.
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
     healthcheck:
       test: ["CMD", "python", "-c",
              "import urllib.request;urllib.request.urlopen('http://localhost:9000/health')"]
@@ -144,6 +148,10 @@ services:
       start_period: 30s
     ports:
       - "127.0.0.1:18082:9200"
+    # Rotated: the droplet sets no default. 10MB x 5 at most.
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
     deploy:
       resources:
         limits:
