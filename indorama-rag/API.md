@@ -174,7 +174,7 @@ curl -s localhost:9200/search \
 {
   "ok": true,
   "chunks": 520,
-  "model": "gpt-5-mini",
+  "model": "gpt-5.4-mini",
   "build": {"source_archive": "...", "source_sha256": "...", "chunks_by_kind": "..."}
 }
 ```
@@ -209,7 +209,7 @@ curl -X POST https://HOST/agent/learner/ask   -H 'X-Agent-Key: <คีย์ข�
 {
   "ok": true,
   "answer": "มีครับ หลักสูตร ... ใช้เวลา ... ดูรายละเอียดได้ที่ https://...",
-  "model": "gpt-5-mini",
+  "model": "gpt-5.4-mini",
   "sources": ["vajira-basic-life-support-2026", "digest_courses"],
   "lists": [{"ref": "...", "title": "...", "kind": "course", "text": "..."}]
 }
@@ -251,7 +251,7 @@ curl -X POST https://HOST/agent/learner/ask   -H 'X-Agent-Key: <คีย์ข�
 ### `GET /learner/health` — ไม่ต้องใช้กุญแจ
 
 ```json
-{"ok": true, "chunks": 109, "model": "gpt-5-mini", "build": {"source_sha256": "..."}}
+{"ok": true, "chunks": 109, "model": "gpt-5.4-mini", "build": {"source_sha256": "..."}}
 ```
 
 `{"ok": false, "code": "not_configured"}` = deployment นี้ยังไม่ได้ใส่ index
