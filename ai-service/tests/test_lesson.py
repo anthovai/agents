@@ -699,3 +699,48 @@ def test_english_course_titles_as_choices_in_a_thai_question_are_fine(client, mo
              "Safety training catalogue", "Chemical Handling Basics",
              "Forklift Operator Refresher"]
     assert guard.language_fault(texts, "th") == ""
+
+
+# --------------------------------------------------------------------------
+# Material in the other language
+# --------------------------------------------------------------------------
+# Measured on the test instance: asked in Thai about an English catalogue,
+# gpt-4o-mini pasted the English sentences into its answer (qa refused 3/3)
+# or counted the courses itself, "4 หลักสูตร" (summary refused 2/3).
+
+ENGLISH_SOURCE = [{"source_id": "cat-1", "title": "Safety catalogue", "locator": {"type": "none"},
+                   "truncated": False,
+                   "text": "Workplace Safety Fundamentals covers hazard identification and "
+                           "incident reporting. Fire Warden Training covers evacuation planning."}]
+
+
+def test_material_in_the_other_language_is_named_with_how_to_handle_it(client, model):
+    script = model(GOOD, GOOD)  # only what the model is told is under test here
+    post(client, a_request(language="th", sources=ENGLISH_SOURCE))
+    user = script.calls[0]["user"]
+    assert "NOTE: the material is in English" in user and "translate" in user
+    assert "[n] marker" in user
+
+
+def test_no_note_when_the_material_is_already_in_the_language_asked_for(client, model):
+    script = model(GOOD)
+    post(client, a_request(language="th"))
+    assert "NOTE: the material is in" not in script.calls[0]["user"]
+
+
+def test_counting_is_forbidden_in_the_rules_and_the_retry_says_what_to_do(client, model):
+    counted = {**GOOD, "answer": "มี 7 ขั้นตอน ต้องแสดงบัตรประจำตัวต่อกล้อง [1] แล้วระบบจะเทียบใบหน้า [2]"}
+    script = model(counted, GOOD)
+    assert post(client, a_request()).json()["ok"]
+    assert "Never count things in the material" in script.calls[0]["system"]
+    assert "name them instead" in script.calls[1]["system"]
+
+
+def test_a_short_field_around_a_quoted_thai_title_is_not_judged_by_the_title():
+    # Measured: refused as Thai, though every word outside the quotes was English.
+    from app import guard
+    texts = ["Here are some practice questions based on the safety catalogue.",
+             "What does the 'หลักสูตรผู้คุมชั้นสำหรับเหตุเพลิงไหม้' cover?",
+             "The safety courses include 'หลักสูตรพื้นฐานความปลอดภัยในที่ทำงาน' and "
+             "'หลักสูตรพื้นฐานการจัดการสารเคมี'."]
+    assert guard.language_fault(texts, "en") == ""

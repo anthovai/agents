@@ -535,7 +535,8 @@ async def lesson_task(request: Request) -> JSONResponse:
                 if figures:
                     verified, fault = None, ("the answer contains figures that are not in the "
                                              "material: " + ", ".join(figures) + ". Use only "
-                                             "numbers exactly as they appear in the material.")
+                                             "numbers exactly as they appear in the material; "
+                                             "if you counted things, name them instead.")
                 elif links:
                     verified, fault = None, ("the answer contains web addresses that are not "
                                              "in the material: " + ", ".join(links) + ".")

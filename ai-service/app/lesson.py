@@ -314,7 +314,32 @@ def material(task: dict[str, Any]) -> tuple[str, str]:
     # question's language when the rule was stated only at the top.
     parts.append(f"\nWRITE YOUR REPLY IN: {guard.LANGUAGE_NAMES[task['language']]} "
                  "(quotes stay in the material's own language)")
+    # Said outright when the material is in the other language. Asked in Thai
+    # about an English catalogue, gpt-4o-mini pasted the English sentences
+    # into its "Thai" answer on most runs, and every one was refused. Told
+    # only that "the original wording goes in the citation quotes", it then
+    # dropped the [n] markers from translated summaries; they are named here.
+    material_language = _material_language(task["sources"])
+    if material_language and material_language != task["language"]:
+        want = guard.LANGUAGE_NAMES[task["language"]]
+        parts.append(f"NOTE: the material is in {guard.LANGUAGE_NAMES[material_language]}. "
+                     f"Write what you take from it in {want}, in your own words: translate, "
+                     "do not copy its sentences. Keep only names and titles as written, in "
+                     "quotation marks. Every statement still ends with its [n] marker, and "
+                     "each citation's quote is copied from the material untranslated.")
     return "\n".join(parts), tag
+
+
+def _material_language(sources: list[dict]) -> str:
+    """th or en when the material is clearly one of them, otherwise ""."""
+    share = guard.thai_share(" ".join(s["text"][:2000] for s in sources))
+    if share is None:
+        return ""
+    if share >= guard.THAI_SHARE_FOR_THAI:
+        return "th"
+    if share <= guard.THAI_SHARE_FOR_ENGLISH:
+        return "en"
+    return ""
 
 
 def disclosed(task: dict[str, Any]) -> str:

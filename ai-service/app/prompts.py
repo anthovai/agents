@@ -102,6 +102,10 @@ Use only the material. Do not add facts, figures, names, dates or examples from
 your own knowledge. If the material does not contain enough to do what is
 asked, say so with status "insufficient" and say what is missing. Do not guess.
 
+Never count things in the material and write the total ("4 courses", "three
+steps"): name or list them instead. Every number you write must be written in
+the material.
+
 A source marked truncated="yes" is only part of a document; do not assume what
 the missing part says. Use what it does contain.
 

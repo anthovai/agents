@@ -221,7 +221,8 @@ _QUOTED = re.compile(r'"[^"\n]{1,300}"|“[^”\n]{1,300}”|‘[^’\n]{1,300}�
                      re.MULTILINE)
 
 
-def thai_share(text: str, minimum: int = LANGUAGE_MIN_LETTERS) -> float | None:
+def thai_share(text: str, minimum: int = LANGUAGE_MIN_LETTERS,
+               all_quotes: bool = True) -> float | None:
     """Share of the letters in `text` that are Thai, or None if too few to tell.
 
     Quoted spans are left out, unless leaving them out leaves too little to
@@ -235,6 +236,12 @@ def thai_share(text: str, minimum: int = LANGUAGE_MIN_LETTERS) -> float | None:
     unquoted = _QUOTED.sub(name_only, text)
     if sum(1 for c in unquoted if c.isalpha()) >= minimum:
         text = unquoted
+    elif not all_quotes:
+        # Field by field, too little of the field's own text to tell is a
+        # field not judged, never one judged by its quoted names: "What does
+        # the '<Thai title>' cover?" was refused as Thai. A reply that is all
+        # quotes is still caught by the measure of the whole reply.
+        return None
     letters = [c for c in text if c.isalpha()]
     if len(letters) < minimum:
         return None
@@ -259,7 +266,8 @@ def language_fault(texts: list[str], language: str) -> str:
     if language not in LANGUAGE_NAMES:
         return ""
     share = thai_share(" \n ".join(t for t in texts if t))
-    fields = [f for f in (thai_share(t, FIELD_MIN_LETTERS) for t in texts if t) if f is not None]
+    fields = [f for f in (thai_share(t, FIELD_MIN_LETTERS, all_quotes=False) for t in texts if t)
+              if f is not None]
     if language == "en" and ((share is not None and share > THAI_SHARE_FOR_ENGLISH)
                              or any(f > FIELD_WRONG_FOR_ENGLISH for f in fields)):
         wrote = "Thai"
