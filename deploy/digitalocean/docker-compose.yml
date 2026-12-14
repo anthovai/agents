@@ -90,7 +90,7 @@ services:
       # droplet instead of a $12 one. If the client's data may not reach a
       # third party, this service belongs on their hardware, not here.
       RAG_LLM_BASE_URL: ${RAG_LLM_BASE_URL:-https://api.openai.com/v1}
-      RAG_LLM_MODEL: ${RAG_LLM_MODEL:-gpt-5-mini}
+      RAG_LLM_MODEL: ${RAG_LLM_MODEL:-gpt-5.4-mini}
       RAG_LLM_API_KEY: ${RAG_LLM_API_KEY:?set RAG_LLM_API_KEY in deploy/digitalocean/.env}
       RAG_INDEX_PATH: /index/index.sqlite
       # The learner catalogue, which is a second index rather than more rows

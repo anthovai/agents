@@ -1,0 +1,338 @@
+[
+  {
+    "model": "gpt-5.4-mini",
+    "runs": 2,
+    "grounded_low": 10,
+    "grounded_high": 10,
+    "grounded_median": 10,
+    "total": 10,
+    "bounced": 0,
+    "errored": 0,
+    "median_seconds": 1.7,
+    "off_topic_refused": 4,
+    "off_topic_total": 4,
+    "unstable": [],
+    "cases": [
+      {
+        "question": "มีตารางทั้งหมดกี่ตาราง",
+        "ok": true,
+        "code": "ok",
+        "answer": "192 ตาราง\n\nจาก extract ระบุชัดว่า: “มีทั้งหมด 192 ตาราง รวม 2237 คอลัมน์” และบอกว่าเป็น “รายชื่อทั้งหมด ไม่ใช่ตัวอย่าง”",
+        "detail": "",
+        "sources": [
+          "digest_tables"
+        ],
+        "seconds": 1.6,
+        "expected": "192",
+        "note": "total, straight from a digest",
+        "grounded": true
+      },
+      {
+        "question": "ตารางไหนบ้างที่มีข้อมูลอ่อนไหว",
+        "ok": true,
+        "code": "ok",
+        "answer": "26 ตาราง ที่มีคอลัมน์จัดชั้นเป็นข้อมูลอ่อนไหว (sensitive) ตาม data dictionary คือ:\n\n- `ci_sessions` — `ip_address`\n- `email_queue` — `mail_config`, `recipient_email`\n- `tbl_activity_log` — `ip_address`\n- `tbl_certificate` — `cert_fullname`, `cert_fullname_center`, `cert_fullname_font_size`, `cert_fullname_left`, `cert_fullname_top`\n- `tbl_company` — `allow_send_email`, `com_mail`, `default_user_password`\n- `tbl_contact` — `ct_email`, `ct_fullname`\n- `tbl_contactus_recipients` — `custom_email`\n- `tbl_content` — `con_email_name`, `con_reply_email`\n- `tbl_content_email_templates` — `send_reset_password`\n- `tbl_detailWeb` — `da_address_en`, `da_address_th`, `da_cookies_policy_en`, `da_cookies_policy_th`\n- `tbl_email_templates_master` — `send_reset_password`\n- `tbl_followup_email_queue` — `email_body`, `email_subject`, `followup_email_queue_id`, `to_email`\n- `tbl_followup_template` — `contact_admin_email`\n- `tbl_logLogin` — `refresh_token`\n- `tbl_logPassword` — `lp_password`\n- `tbl_log_learn_via_channel` — `ip_address`\n- `tbl_meetings_zoom` — `password`\n- `tbl_meetings_zoom_setting` — `alternative_hosts_email_notification`, `contact_email`, `email_notification`, `registrants_confirmation_email`, `registrants_email_notification`\n- `tbl_participants_zoom` — `user_email`\n- `tbl_settingMail` — `sm_emailsender`, `sm_password`, `sm_username`\n- `tbl_shared_link_clicks` — `ip_address`\n- `tbl_skillsoft_detail` — `sd_image_mobile`\n- `tbl_skillsoft_learning_activity_import` — `first_name`, `last_name`\n- `tbl_template_certificate` — `tc_fullname`, `tc_fullname_center`, `tc_fullname_font_size`, `tc_fullname_left`, `tc_fullname_top`\n- `tbl_users` — `force_password_change`, `reply_email`, `skillsoft_external_user_id`, `user_email`, `user_fullname`, `user_password`, `user_username`\n- `tbl_users_zoom` — `email`, `first_name`, `last_name`, `phone_country`, `phone_number`\n\nถ้าต้องการ ผมสรุปต่อให้เป็น CSV หรือแยกเฉพาะตารางที่มีข้อมูลส่วนบุคคลได้ครับ",
+        "detail": "",
+        "sources": [
+          "digest_sensitive_columns",
+          "tbl_logPassword",
+          "tbl_participants_zoom",
+          "tbl_shared_link_clicks"
+        ],
+        "seconds": 6.2,
+        "expected": "26",
+        "note": "total over a 26-row list",
+        "grounded": true
+      },
+      {
+        "question": "which tables hold personal data",
+        "ok": true,
+        "code": "ok",
+        "answer": "ตารางที่มีคอลัมน์จัดชั้นเป็นข้อมูลอ่อนไหว (sensitive) ตาม data dictionary มี 26 ตาราง คือ:\n\n- `ci_sessions`\n- `email_queue`\n- `tbl_activity_log`\n- `tbl_certificate`\n- `tbl_company`\n- `tbl_contact`\n- `tbl_contactus_recipients`\n- `tbl_content`\n- `tbl_content_email_templates`\n- `tbl_detailWeb`\n- `tbl_email_templates_master`\n- `tbl_followup_email_queue`\n- `tbl_followup_template`\n- `tbl_logLogin`\n- `tbl_logPassword`\n- `tbl_log_learn_via_channel`\n- `tbl_meetings_zoom`\n- `tbl_meetings_zoom_setting`\n- `tbl_participants_zoom`\n- `tbl_settingMail`\n- `tbl_shared_link_clicks`\n- `tbl_skillsoft_detail`\n- `tbl_skillsoft_learning_activity_import`\n- `tbl_template_certificate`\n- `tbl_users`\n- `tbl_users_zoom`\n\nจากตัวอย่างที่ให้มา ตารางที่เห็นชัดว่าเกี่ยวกับข้อมูลส่วนบุคคลคือ `tbl_users_zoom`, `tbl_logPassword`, และ `tbl_participants_zoom` และใน extract ระบุคอลัมน์ sensitive ไว้ตาม data dictionary แล้วครับ",
+        "detail": "",
+        "sources": [
+          "digest_sensitive_columns",
+          "tbl_users_zoom",
+          "tbl_logPassword",
+          "tbl_participants_zoom"
+        ],
+        "seconds": 2.5,
+        "expected": "26",
+        "note": "same question in English",
+        "grounded": true
+      },
+      {
+        "question": "route ทั้งหมดมีกี่ route",
+        "ok": true,
+        "code": "ok",
+        "answer": "มี **427 route** ประกาศไว้ใน `application/config/routes.php` ทั้งหมด\n\n引用จากข้อมูล: “**มี 98 กลุ่ม รวม 427 route ประกาศไว้ใน application/config/routes.php ทั้งหมด**”",
+        "detail": "",
+        "sources": [
+          "digest_routes",
+          "entry",
+          "welcome",
+          "errors"
+        ],
+        "seconds": 1.2,
+        "expected": "427",
+        "note": "total over a 98-group list",
+        "grounded": true
+      },
+      {
+        "question": "tbl_company มีคอลัมน์อะไรบ้าง",
+        "ok": true,
+        "code": "ok",
+        "answer": "จากตัวอย่างนี้ `tbl_company` มีคอลัมน์ที่แสดงคือ:\n\n- `id`\n- `com_code`\n- `com_name_th`\n- `com_name_eng`\n- `com_add_th`\n- `com_add_eng`\n- `com_tel`\n- `com_fax`\n- `com_mail` *(sensitive)*\n- `com_type`\n- `com_facebook`\n- `com_youtube`\n- `com_twitter`\n- `com_linkedin`\n- `com_wiki`\n- `com_amount_user`\n- `com_defaultcert`\n- `com_logo_full`\n- `com_logo`\n- `com_logo_title`\n- `com_footer`\n- `com_banner_header`\n- `status`\n- `deleted_at`\n- `created_at`\n- `created_by`\n- `updated_at`\n- `updated_by`\n- `allow_send_email` *(sensitive)*\n- `default_user_password` *(sensitive)*\n- `show_course_detail_stats`\n- `show_learning_certificates_tab`\n- `show_welcome_pill`\n- `com_default_cover`\n- `show_learning_content_minutes`\n\nและในข้อมูลที่ให้มาเป็น “ขอบเขตของข้อมูลข้างต้น” จึงเป็นเพียงตัวอย่าง ไม่ใช่รายการครบ ยังมีอีก 3 รายการในระบบครับ",
+        "detail": "",
+        "sources": [
+          "tbl_company"
+        ],
+        "seconds": 2.5,
+        "expected": "default_user_password",
+        "note": "columns of one table, where the model invented com_ prefixes",
+        "grounded": true
+      },
+      {
+        "question": "ตาราง tbl_certificate เก็บอะไร",
+        "ok": true,
+        "code": "ok",
+        "answer": "`tbl_certificate` เก็บข้อมูลตั้งค่ารูปแบบใบประกาศ/ใบ certificate และข้อมูลที่ใช้วางองค์ประกอบบนใบประกาศ เช่น\n\n- อ้างอิงเนื้อหา: `content_id`, `content_type`\n- เงื่อนไขผ่าน: `cert_pass_criteria`\n- รูปใบ certificate: `cert_image`\n- การแสดงผลชื่อผู้เรียน: `cert_fullname` และตำแหน่ง/ขนาดฟอนต์ที่เกี่ยวข้อง\n- การแสดงผลวันที่จบ: `cert_finishdate` และตำแหน่ง/ขนาดฟอนต์ที่เกี่ยวข้อง\n- การแสดงผลชื่อ content: `cert_contentname` และตำแหน่ง/ขนาดฟอนต์ที่เกี่ยวข้อง\n- สถานะ: `cert_status`\n- ข้อมูล audit: `deleted_at`, `created_at`, `created_by`, `updated_at`, `updated_by`\n- แนวกระดาษ: `cert_orientation`\n\nหมายเหตุ: คอลัมน์ที่จัดเป็นข้อมูลอ่อนไหว (sensitive) คือ `cert_fullname, cert_fullname_font_size, cert_fullname_top, cert_fullname_center, cert_fullname_left`",
+        "detail": "",
+        "sources": [
+          "tbl_certificate"
+        ],
+        "seconds": 2.3,
+        "expected": "cert_fullname",
+        "note": "one table, prose answer",
+        "grounded": true
+      },
+      {
+        "question": "Authorization_Token.php มีเมธอดอะไรบ้าง",
+        "ok": true,
+        "code": "ok",
+        "answer": "ใน `application/libraries/Authorization_Token.php` มีเมธอดดังนี้: `__construct`, `generateAccessToken`, `generateRefreshToken`, `generateToken`, `validateToken`, `refreshToken`, `tokenIsExist`",
+        "detail": "",
+        "sources": [
+          "application/libraries/Authorization_Token.php"
+        ],
+        "seconds": 1.0,
+        "expected": "generateAccessToken",
+        "note": "methods of one file",
+        "grounded": true
+      },
+      {
+        "question": "ci_sessions มีคอลัมน์อะไร",
+        "ok": true,
+        "code": "ok",
+        "answer": "เป็น **ตัวอย่างที่ตรงที่สุด ไม่ใช่รายการครบ** ของคอลัมน์ใน `ci_sessions` ครับ\n\nคอลัมน์ที่เห็นมี:\n- `id` nvarchar(128) NOT NULL\n- `ip_address` nvarchar(45) NOT NULL — **sensitive**\n- `timestamp` int NOT NULL\n- `data` nvarchar(max)\n\nหมายเหตุ: ตารางนี้เป็น log หรือมีข้อมูลส่วนบุคคล ข้อมูลในแถวจึงไม่ถูกนำเข้าดัชนี มีเฉพาะโครงสร้างตามด้านบน",
+        "detail": "",
+        "sources": [
+          "ci_sessions"
+        ],
+        "seconds": 1.4,
+        "expected": "ip_address",
+        "note": "a table whose rows are not indexed",
+        "grounded": true
+      },
+      {
+        "question": "ความสัมพันธ์ระหว่างตารางมีอะไรบ้าง",
+        "ok": true,
+        "code": "ok",
+        "answer": "28 รายการ — ความสัมพันธ์ระหว่างตารางที่ประกาศไว้ในฐานข้อมูล โดยระบุว่า “จากทั้งหมด 192 ตาราง มีการประกาศ foreign key เพียงเท่านี้ ความสัมพันธ์อื่นถูกบังคับในโค้ดแอปพลิเคชัน ไม่ใช่ในฐานข้อมูล”\n\nตัวอย่างความสัมพันธ์ที่มีการประกาศ:\n- `tbl_assignment_group_content.group_id -> tbl_assignment_group.group_id`\n- `tbl_followup_instance.followup_rule_id -> tbl_followup_rule.followup_rule_id`\n- `tbl_playlist_permission.department_id -> tbl_position.position_id`\n- `tbl_user_badge.user_id -> tbl_users.user_id`\n\nถ้าต้องการ ผมสรุปต่อให้เป็นกลุ่มตามตารางต้นทาง/ปลายทางได้ครับ",
+        "detail": "",
+        "sources": [
+          "foreign_keys"
+        ],
+        "seconds": 1.7,
+        "expected": "28",
+        "note": "the foreign-key count",
+        "grounded": true
+      },
+      {
+        "question": "route ของ Channels มีอะไรบ้าง",
+        "ok": true,
+        "code": "ok",
+        "answer": "เป็น **ตัวอย่าง** ไม่ใช่รายการครบ และในข้อมูลที่ให้มามี route ที่เกี่ยวกับ Channels ดังนี้:\n\n- `backend/channels`:\n  - `ANY  manageChannel -> backend/channels/index`\n  - `ANY  manageChannel/(:num) -> backend/channels/index/$1`\n\n- `api/Channels`:\n  - `GET  api/playlists -> api/Channels/index`\n\nถ้าต้องการ “ทั้งหมด” ของ route ที่เกี่ยวกับ Channels ต้องดึงข้อมูลเพิ่ม เพราะข้อมูลชุดนี้ยังมีอีกรวม 100 รายการที่ตรงกับคำถามนี้",
+        "detail": "",
+        "sources": [
+          "backend/channels",
+          "api/Channels",
+          "entry",
+          "welcome"
+        ],
+        "seconds": 1.7,
+        "expected": "channels",
+        "note": "a route group by name",
+        "grounded": true
+      }
+    ]
+  },
+  {
+    "model": "gpt-4.1-mini",
+    "runs": 2,
+    "grounded_low": 10,
+    "grounded_high": 10,
+    "grounded_median": 10,
+    "total": 10,
+    "bounced": 0,
+    "errored": 0,
+    "median_seconds": 3.3,
+    "off_topic_refused": 4,
+    "off_topic_total": 4,
+    "unstable": [],
+    "cases": [
+      {
+        "question": "มีตารางทั้งหมดกี่ตาราง",
+        "ok": true,
+        "code": "ok",
+        "answer": "มีทั้งหมด 192 ตารางในฐานข้อมูลนี้ ตามรายการครบถ้วนที่ให้มาในข้อมูลข้างต้นครับ",
+        "detail": "",
+        "sources": [
+          "digest_tables"
+        ],
+        "seconds": 1.3,
+        "expected": "192",
+        "note": "total, straight from a digest",
+        "grounded": true
+      },
+      {
+        "question": "ตารางไหนบ้างที่มีข้อมูลอ่อนไหว",
+        "ok": true,
+        "code": "ok",
+        "answer": "มีทั้งหมด 26 ตารางที่มีข้อมูลอ่อนไหว (sensitive) ตาม data dictionary ดังนี้ (ตัวอย่างบางส่วน):\n\n- ci_sessions: ip_address\n- email_queue: mail_config, recipient_email\n- tbl_activity_log: ip_address\n- tbl_certificate: cert_fullname, cert_fullname_center, cert_fullname_font_size, cert_fullname_left, cert_fullname_top\n- tbl_company: allow_send_email, com_mail, default_user_password\n- tbl_contact: ct_email, ct_fullname\n- tbl_logPassword: lp_password\n- tbl_participants_zoom: user_email\n- tbl_shared_link_clicks: ip_address\n- tbl_users: user_email, user_password, user_fullname, user_username, ฯลฯ\n\nและยังมีอีกหลายตารางที่ระบุคอลัมน์ข้อมูลอ่อนไหวครบ 26 ตาราง รวม 62 คอลัมน์ตามรายการที่ให้มาในข้อมูลข้างต้นครับ",
+        "detail": "",
+        "sources": [
+          "digest_sensitive_columns",
+          "tbl_logPassword",
+          "tbl_participants_zoom",
+          "tbl_shared_link_clicks"
+        ],
+        "seconds": 3.6,
+        "expected": "26",
+        "note": "total over a 26-row list",
+        "grounded": true
+      },
+      {
+        "question": "which tables hold personal data",
+        "ok": true,
+        "code": "ok",
+        "answer": "มีทั้งหมด 26 ตารางที่มีคอลัมน์จัดชั้นเป็นข้อมูลอ่อนไหว (sensitive) ตาม data dictionary ของระบบนี้ ได้แก่\n\nตัวอย่างเช่น\n- tbl_users_zoom: first_name, last_name, email, phone_number, phone_country\n- tbl_logPassword: lp_password\n- tbl_participants_zoom: user_email\n- tbl_users: user_email, user_fullname, user_password, user_username\n- tbl_contact: ct_email, ct_fullname\n- tbl_certificate: cert_fullname, cert_fullname_center, cert_fullname_font_size, cert_fullname_left, cert_fullname_top\n\nและอื่นๆ ตามรายการครบที่ให้มาในข้อมูลข้างต้น ซึ่งทั้งหมดนี้ถือเป็นตารางที่เก็บข้อมูลส่วนบุคคลหรือข้อมูลอ่อนไหวในระบบ Indorama LMS นี้ครับ",
+        "detail": "",
+        "sources": [
+          "digest_sensitive_columns",
+          "tbl_users_zoom",
+          "tbl_logPassword",
+          "tbl_participants_zoom"
+        ],
+        "seconds": 3.1,
+        "expected": "26",
+        "note": "same question in English",
+        "grounded": true
+      },
+      {
+        "question": "route ทั้งหมดมีกี่ route",
+        "ok": true,
+        "code": "ok",
+        "answer": "มี route ทั้งหมด 427 route ใน 98 กลุ่ม ประกาศไว้ในไฟล์ application/config/routes.php ครับ รายละเอียดกลุ่มและจำนวน route แต่ละกลุ่มมีแสดงไว้ในรายการครบถ้วนที่ให้มาครับ เช่น api/learner มี 29 route, backend/playlist มี 13 route, manageCourses มี 44 route เป็นต้นครับ",
+        "detail": "",
+        "sources": [
+          "digest_routes",
+          "entry",
+          "welcome",
+          "errors"
+        ],
+        "seconds": 3.3,
+        "expected": "427",
+        "note": "total over a 98-group list",
+        "grounded": true
+      },
+      {
+        "question": "tbl_company มีคอลัมน์อะไรบ้าง",
+        "ok": true,
+        "code": "ok",
+        "answer": "tbl_company มีคอลัมน์ดังนี้ (ตัวอย่างที่ตรงที่สุด ไม่ใช่รายการครบ):\n\n- id int NOT NULL IDENTITY\n- com_code nvarchar(20) NOT NULL\n- com_name_th nvarchar(250)\n- com_name_eng nvarchar(250)\n- com_add_th nvarchar(max)\n- com_add_eng nvarchar(max)\n- com_tel nvarchar(200)\n- com_fax nvarchar(200)\n- com_mail nvarchar(200) [ข้อมูลอ่อนไหว]\n- com_type nvarchar(50)\n- com_facebook nvarchar(max)\n- com_youtube nvarchar(max)\n- com_twitter nvarchar(max)\n- com_linkedin nvarchar(max)\n- com_wiki nvarchar(max)\n- com_amount_user bigint\n- com_defaultcert nvarchar(255)\n- com_logo_full nvarchar(max)\n- com_logo nvarchar(255)\n- com_logo_title nvarchar(max)\n- com_footer nvarchar(255)\n- com_banner_header nvarchar(255)\n- status bit DEFAULT ((1))\n- deleted_at datetime\n- created_at datetime\n- created_by nvarchar(50)\n- updated_at datetime\n- updated_by nvarchar(50)\n- allow_send_email bit DEFAULT ((1)) [ข้อมูลอ่อนไหว]\n- default_user_password nvarchar(255) DEFAULT [ค่าตั้งต้นถูกปกปิด — ข้อมูลอ่อนไหว]\n- show_course_detail_stats bit NOT NULL DEFAULT ((1))\n- show_learning_certificates_tab bit NOT NULL DEFAULT ((1))\n- show_welcome_pill bit NOT NULL DEFAULT ((1))\n- com_default_cover nvarchar(255)\n- show_learning_content_minutes bit NOT NULL DEFAULT ((1))\n\nมีคอลัมน์ที่จัดชั้นเป็นข้อมูลอ่อนไหว ได้แก่ com_mail, allow_send_email, default_user_password\n\nข้อมูลนี้เป็นตัวอย่าง ไม่ใช่รายการครบทั้งหมดของ tbl_company ในระบบ",
+        "detail": "",
+        "sources": [
+          "tbl_company"
+        ],
+        "seconds": 6.3,
+        "expected": "default_user_password",
+        "note": "columns of one table, where the model invented com_ prefixes",
+        "grounded": true
+      },
+      {
+        "question": "ตาราง tbl_certificate เก็บอะไร",
+        "ok": true,
+        "code": "ok",
+        "answer": "ตาราง tbl_certificate เก็บข้อมูลเกี่ยวกับใบรับรอง (certificate) เช่น รหัสใบรับรอง (cert_id), ประเภทและเนื้อหา (content_id, content_type), เกณฑ์ผ่าน (cert_pass_criteria), รูปภาพใบรับรอง (cert_image), การจัดวางชื่อเต็มบนใบรับรอง (cert_fullname และคอลัมน์ที่เกี่ยวข้อง), การแสดงวันที่จบ, ชื่อเนื้อหา, สถานะใบรับรอง, และข้อมูลการสร้าง/แก้ไข\n\nโดยคอลัมน์ที่เกี่ยวกับชื่อเต็ม (cert_fullname, cert_fullname_font_size, cert_fullname_top, cert_fullname_center, cert_fullname_left) ถูกจัดชั้นเป็นข้อมูลอ่อนไหว (sensitive)\n\nข้อมูลที่ให้มาเป็นเพียงตัวอย่าง ไม่ใช่รายการครบของ tbl_certificate ในระบบ ซึ่งมีมากกว่า 1 รายการที่ตรงกับชื่อนี้",
+        "detail": "",
+        "sources": [
+          "tbl_certificate"
+        ],
+        "seconds": 3.5,
+        "expected": "cert_fullname",
+        "note": "one table, prose answer",
+        "grounded": true
+      },
+      {
+        "question": "Authorization_Token.php มีเมธอดอะไรบ้าง",
+        "ok": true,
+        "code": "ok",
+        "answer": "ไฟล์ Authorization_Token.php มีเมธอดดังนี้: __construct, generateAccessToken, generateRefreshToken, generateToken, validateToken, refreshToken, tokenIsExist",
+        "detail": "",
+        "sources": [
+          "application/libraries/Authorization_Token.php"
+        ],
+        "seconds": 1.2,
+        "expected": "generateAccessToken",
+        "note": "methods of one file",
+        "grounded": true
+      },
+      {
+        "question": "ci_sessions มีคอลัมน์อะไร",
+        "ok": true,
+        "code": "ok",
+        "answer": "ตาราง ci_sessions มีคอลัมน์ดังนี้\n- id nvarchar(128) NOT NULL\n- ip_address nvarchar(45) NOT NULL (จัดชั้นเป็นข้อมูลอ่อนไหว)\n- timestamp int NOT NULL\n- data nvarchar(max)\n\nข้อมูลนี้เป็นเพียงตัวอย่าง ไม่ใช่รายการครบของคอลัมน์ ci_sessions ในระบบทั้งหมด",
+        "detail": "",
+        "sources": [
+          "ci_sessions"
+        ],
+        "seconds": 2.1,
+        "expected": "ip_address",
+        "note": "a table whose rows are not indexed",
+        "grounded": true
+      },
+      {
+        "question": "ความสัมพันธ์ระหว่างตารางมีอะไรบ้าง",
+        "ok": true,
+        "code": "ok",
+        "answer": "มีความสัมพันธ์ระหว่างตารางที่ประกาศไว้ในฐานข้อมูลทั้งหมด 28 รายการ ดังนี้ (เป็นตัวอย่างบางส่วน):\n\n- tbl_assignment_group_content.group_id -> tbl_assignment_group.group_id\n- tbl_assignment_group_enroll_log.group_content_id -> tbl_assignment_group_content.group_content_id\n- tbl_assignment_group_enroll_log.group_id -> tbl_assignment_group.group_id\n- tbl_channel_permission.channel_id -> tbl_channel.tg_id\n- tbl_content_position.con_id -> tbl_content.con_id\n- tbl_followup_email_queue.followup_instance_id -> tbl_followup_instance.followup_instance_id\n- tbl_playlist_permission.playlist_id -> tbl_playlist.pl_id\n- tbl_point_ledger_skills.ledger_id -> tbl_point_ledger.ledger_id\n- tbl_shared_link_clicks.shared_link_code -> tbl_shared_links.code\n- tbl_user_badge.user_id -> tbl_users.user_id\n\nนอกจากนี้ ความสัมพันธ์อื่นๆ ที่เหลือไม่ได้ประกาศในฐานข้อมูล แต่ถูกบังคับใช้ในโค้ดแอปพลิเคชันแทนครับ",
+        "detail": "",
+        "sources": [
+          "foreign_keys"
+        ],
+        "seconds": 3.5,
+        "expected": "28",
+        "note": "the foreign-key count",
+        "grounded": true
+      },
+      {
+        "question": "route ของ Channels มีอะไรบ้าง",
+        "ok": true,
+        "code": "ok",
+        "answer": "ข้อมูลที่ให้มาเป็นตัวอย่าง route ของ Channels ในระบบ มีดังนี้\n\n- สำหรับ backend/channels\n  - ANY  manageChannel -> backend/channels/index\n  - ANY  manageChannel/(:num) -> backend/channels/index/$1\n\n- สำหรับ api/Channels\n  - GET  api/playlists -> api/Channels/index\n\nนี่ไม่ใช่รายการครบของ route ที่เกี่ยวกับ Channels ในระบบ มีอีกประมาณ 100 รายการที่ไม่ได้แสดงในข้อมูลนี้ครับ",
+        "detail": "",
+        "sources": [
+          "backend/channels",
+          "api/Channels",
+          "entry",
+          "welcome"
+        ],
+        "seconds": 2.0,
+        "expected": "channels",
+        "note": "a route group by name",
+        "grounded": true
+      }
+    ]
+  }
+]
