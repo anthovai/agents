@@ -203,27 +203,75 @@ THAI_SHARE_FOR_ENGLISH = 0.15
 LANGUAGE_NAMES = {"th": "Thai", "en": "English"}
 
 
-def thai_share(text: str) -> float | None:
-    """Share of the letters in `text` that are Thai, or None if too few to tell."""
-    letters = [c for c in _URL_IN_TEXT.sub(" ", text) if c.isalpha()]
-    if len(letters) < LANGUAGE_MIN_LETTERS:
+# Text in quotation marks may stay in the material's language: a course title,
+# or a phrase quoted from a Thai source inside an English answer. Measured:
+# asked in English about a Thai catalogue, gpt-4o-mini named the Thai course
+# titles as written, which is right, and the reply measured 0.75 Thai. The
+# prompt says to put such text in quotes, and quoted spans are not counted.
+# Apostrophes are not quotes: an opening ' must follow a space or bracket.
+#
+# Only a name or a short phrase is exempt. Given the exemption whole, the
+# model answered a Thai request with one Thai clause and the English
+# catalogue pasted after it in quotes; a quoted clause or sentence (longer
+# than NAME_MAX, or with , . ; : ! ?) is counted like any other text.
+NAME_MAX = 60
+_CLAUSE = re.compile(r"[,.;:!?]")
+_QUOTED = re.compile(r'"[^"\n]{1,300}"|“[^”\n]{1,300}”|‘[^’\n]{1,300}’|«[^»\n]{1,300}»'
+                     r"|(?:(?<=^)|(?<=[\s(\[]))'[^'\n]{1,300}'(?=$|[\s.,;:!?)\]])",
+                     re.MULTILINE)
+
+
+def thai_share(text: str, minimum: int = LANGUAGE_MIN_LETTERS) -> float | None:
+    """Share of the letters in `text` that are Thai, or None if too few to tell.
+
+    Quoted spans are left out, unless leaving them out leaves too little to
+    measure: a reply that is nothing but quotes is measured as it is."""
+    text = _URL_IN_TEXT.sub(" ", text)
+
+    def name_only(match: re.Match) -> str:
+        inner = match.group(0)[1:-1]
+        return " " if len(inner) <= NAME_MAX and not _CLAUSE.search(inner) else match.group(0)
+
+    unquoted = _QUOTED.sub(name_only, text)
+    if sum(1 for c in unquoted if c.isalpha()) >= minimum:
+        text = unquoted
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) < minimum:
         return None
     return sum(1 for c in letters if _THAI_LETTER.match(c)) / len(letters)
 
 
+# One field wholly in the other language, inside a reply that is otherwise
+# right, is still wrong: an English review set whose answers were Thai quotes
+# measured only 0.22 overall. A field is held to this only when it is clearly
+# the other script, so a Thai sentence naming English course titles passes.
+FIELD_WRONG_FOR_ENGLISH = 0.5   # an English field more than half Thai
+FIELD_WRONG_FOR_THAI = 0.0      # a Thai field with no Thai in it at all
+# Judged field by field only at sentence length. Shorter fields are often
+# names: a Thai practice question about an English catalogue had the course
+# titles, correctly untranslated, as its choices. They still count in the
+# share across the whole reply.
+FIELD_MIN_LETTERS = 40
+
+
 def language_fault(texts: list[str], language: str) -> str:
     """Why `texts` are not in `language`, phrased for the retry; "" if they are."""
-    share = thai_share(" \n ".join(t for t in texts if t))
-    if share is None or language not in LANGUAGE_NAMES:
+    if language not in LANGUAGE_NAMES:
         return ""
-    if language == "en" and share > THAI_SHARE_FOR_ENGLISH:
+    share = thai_share(" \n ".join(t for t in texts if t))
+    fields = [f for f in (thai_share(t, FIELD_MIN_LETTERS) for t in texts if t) if f is not None]
+    if language == "en" and ((share is not None and share > THAI_SHARE_FOR_ENGLISH)
+                             or any(f > FIELD_WRONG_FOR_ENGLISH for f in fields)):
         wrote = "Thai"
-    elif language == "th" and share < THAI_SHARE_FOR_THAI:
+    elif language == "th" and ((share is not None and share < THAI_SHARE_FOR_THAI)
+                               or any(f <= FIELD_WRONG_FOR_THAI for f in fields)):
         wrote = "English"
     else:
         return ""
     want = LANGUAGE_NAMES[language]
-    return (f"the reply is written in {wrote}, but the language asked for is {want}. "
+    return (f"the reply is written in {wrote} (all of it or some fields), but the language "
+            f"asked for is {want}. "
             f"Write every piece of text in {want}, whatever language the question or "
             "the material is in; keep only quotes copied from the material in their "
-            "own language.")
+            "own language. A name, title or phrase kept in the material's language goes "
+            "inside quotation marks; a whole quoted clause or sentence still counts.")

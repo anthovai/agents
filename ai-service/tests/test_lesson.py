@@ -641,3 +641,61 @@ def test_item_fields_are_asked_for_in_the_language_not_as_quotes(task):
     # Thai sentence into an English review set's answers, three runs of three.
     system = prompts.LESSON_TASKS[task].format(tag="t", language="English")
     assert "in English, based on the material" in system
+
+
+def test_one_field_in_the_wrong_language_is_caught_in_a_long_reply(client, model):
+    english = "This point explains clearly what everyone must do during the evacuation drill. "
+    items = [{"point": english * 3, "question": english * 2, "answer": english, "refs": [1]}
+             for _ in range(4)]
+    # A sentence copied from the Thai source, as measured live.
+    items[2]["answer"] = ("เดินไปยังจุดรวมพลที่ลานจอดรถหลัก รายงานตัวกับผู้คุมชั้นเพื่อให้ตรวจนับคนได้ครบ "
+                          "ห้ามกลับเข้าอาคารจนกว่าหน่วยดับเพลิงจะแจ้งว่าปลอดภัย")
+    reply = {"status": "answered", "answer": "", "items": items,
+             "citations": [GOOD["citations"][0]]}
+    model(reply, reply)
+    response = post(client, a_request(task="review_set", language="en", question=None))
+    assert response.status_code == 502 and "Thai" in response.json()["error"]["message"]
+
+
+def test_a_thai_field_naming_english_titles_is_fine(client, model):
+    mixed = {**GOOD, "answer": "ดูหลักสูตร Workplace Safety Fundamentals และ Fire Warden Training "
+                               "ก่อนสอบ ต้องแสดงบัตรประจำตัว [1] แล้วระบบเทียบใบหน้า [2]"}
+    model(mixed)
+    assert post(client, a_request(language="th")).json()["ok"]
+
+
+def test_thai_titles_in_quotes_inside_an_english_answer_are_fine(client, model):
+    titled = {**GOOD, "answer": 'Before the exam you must show your identity card [1], as the '
+                                'manual "ผู้สอบต้องแสดงบัตรประจำตัวต่อกล้อง" says, and the system '
+                                'compares your face [2].'}
+    model(titled)
+    assert post(client, a_request(language="en")).json()["ok"]
+
+
+def test_an_answer_that_is_all_quotes_is_measured_as_it_is(client, model):
+    quoted = {**GOOD, "answer": '"ต้องแสดงบัตรประจำตัวต่อกล้องก่อนเริ่มสอบ" [1] "ระบบจะเทียบใบหน้า" [2]'}
+    model(quoted, quoted)
+    assert post(client, a_request(language="en")).status_code == 502
+
+
+def test_an_apostrophe_is_not_a_quote(client, model):
+    from app import guard
+    assert guard.thai_share("Don't use the lift; it's unsafe. ห้ามใช้ลิฟต์เด็ดขาดในทุกกรณี") > 0.3
+
+
+def test_english_sentences_pasted_in_quotes_into_a_thai_answer_still_count(client, model):
+    # Measured: a Thai lead-in, then the English catalogue in quotes.
+    pasted = {**GOOD, "answer": 'หลักสูตรที่มี ได้แก่ [1] "hazard identification, PPE selection and '
+                                'incident reporting, 2 hours" [2] "evacuation planning, alarm '
+                                'response and roll call, 3 hours"'}
+    model(pasted, pasted)
+    assert post(client, a_request(language="th")).status_code == 502
+
+
+def test_english_course_titles_as_choices_in_a_thai_question_are_fine(client, model):
+    from app import guard
+    texts = ["หลักสูตรใดใช้เวลานานที่สุดในแคตตาล็อกความปลอดภัยนี้",
+             "หลักสูตรผู้คุมชั้นใช้เวลานานที่สุดตามที่ระบุไว้ในแคตตาล็อก",
+             "Safety training catalogue", "Chemical Handling Basics",
+             "Forklift Operator Refresher"]
+    assert guard.language_fault(texts, "th") == ""

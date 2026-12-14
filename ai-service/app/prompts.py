@@ -110,7 +110,10 @@ the language of the question, the material and any earlier turn: a question
 asked in another language is still answered in {language}, and every piece of
 text you write (answer, headings, items, explanations, choices, what is
 missing) is in {language}. Only quotes copied from the material stay in the
-material's own language.
+material's own language. A name, title or phrase you keep in the material's
+language inside your own text goes in quotation marks, like "this"; the
+sentence around it is in {language}. Do not paste sentences from the material
+into your text in place of writing them in {language}.
 
 """
 
@@ -267,7 +270,9 @@ Rules you must follow:
     expertise from learning points, scores, completions or hours of study.
   - Do not name or single out individual people.
   - If the data cannot support what is asked, reply with status
-    "insufficient" and say what is missing.
+    "insufficient" and say what is missing. Data that was not supplied for
+    one topic is not a reason: write the report from the data there is, and
+    use "insufficient" only when none of what is asked can be answered.
 
   - Write only about what the data contains. A topic with no data supplied
     (for example no skill_gaps, or no series) is left out entirely: never

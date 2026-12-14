@@ -366,7 +366,8 @@ def material(task: dict[str, Any]) -> tuple[str, str]:
                                          ("series", task["series"]),
                                          ("references", task["references"])) if not present]
     if absent:
-        parts.append(f"\nNOT SUPPLIED (write no section about these): {', '.join(absent)}")
+        parts.append(f"\nNOT SUPPLIED (write no section about these, and report on the "
+                     f"rest; this alone is not insufficient data): {', '.join(absent)}")
     if task["question"]:
         parts.append(f"\nQUESTION:\n{task['question']}")
     parts.append(f"\nWRITE THE REPORT IN: {guard.LANGUAGE_NAMES[task['language']]}")

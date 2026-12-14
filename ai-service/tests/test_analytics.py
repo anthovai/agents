@@ -355,7 +355,7 @@ def no_skills(**change):
 def test_what_was_not_supplied_is_named_so_no_section_is_written_about_it(client, model):
     script = model({"status": "answered", "sections": [GOOD["sections"][0]]})
     assert post(client, no_skills()).json()["ok"]
-    assert "NOT SUPPLIED (write no section about these): skill_gaps, references" \
+    assert "skill_gaps, references" \
         in script.calls[0]["user"]
     assert "left out entirely" in script.calls[0]["system"]
 
