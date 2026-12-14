@@ -15,7 +15,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, llm
+from app import config, llm, prompts
 from app.main import app
 
 KEY = "test-lesson-key"
@@ -502,8 +502,12 @@ def test_an_oversized_body_is_refused_before_it_is_read(client):
 # Language, failures, tracing
 # --------------------------------------------------------------------------
 
+GOOD_EN = {**GOOD, "answer": "Show your identity card to the camera [1], and the system then "
+                              "compares your face with the registered photo [2]"}
+
+
 def test_auto_language_follows_the_question(client, model):
-    script = model(GOOD)
+    script = model(GOOD_EN)
     post(client, a_request(language="auto", question="What must I show before the exam?"))
     assert "Write in English" in script.calls[0]["system"]
     script = model(GOOD)
@@ -579,3 +583,61 @@ def test_the_v1_endpoints_are_unchanged(model):
     # Contract 1.x keeps its own rules, key-optional included: changing them
     # would break the Moodle deployments already calling it.
     assert TestClient(app, headers={"X-Proctor-Key": KEY}).get("/prompts").json()["ok"]
+
+
+# --------------------------------------------------------------------------
+# The language asked for is the language written
+# --------------------------------------------------------------------------
+# Measured in production (lms-906def5f, lms-8debfac7): language "en", an
+# English source, a Thai question, and gpt-4o-mini answered in Thai while the
+# response said "en".
+
+def test_the_language_asked_for_overrides_the_question(client, model):
+    script = model(GOOD_EN)
+    reply = post(client, a_request(language="en")).json()
+    assert reply["ok"] and reply["language"] == "en"
+    assert "overrides" in script.calls[0]["system"]
+    assert "WRITE YOUR REPLY IN: English" in script.calls[0]["user"]
+
+
+def test_an_answer_in_the_wrong_language_is_sent_back_then_refused(client, model):
+    script = model(GOOD, GOOD)
+    response = post(client, a_request(language="en"))
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "generation_failed"
+    assert "written in Thai" in response.json()["error"]["message"]
+    assert "written in Thai" in script.calls[1]["system"]
+
+
+def test_a_corrected_language_on_the_retry_is_accepted(client, model):
+    model(GOOD, GOOD_EN)
+    reply = post(client, a_request(language="en")).json()
+    assert reply["ok"] and reply["answer"].startswith("Show your identity card")
+
+
+def test_an_english_answer_to_a_thai_request_is_refused(client, model):
+    model(GOOD_EN, GOOD_EN)
+    response = post(client, a_request(language="th"))
+    assert response.status_code == 502
+    assert "written in English" in response.json()["error"]["message"]
+
+
+def test_quotes_in_the_source_language_do_not_count_against_the_answer(client, model):
+    # GOOD_EN quotes the Thai manual word for word: correct, and not a fault.
+    model(GOOD_EN)
+    assert post(client, a_request(language="en")).json()["ok"]
+
+
+def test_english_terms_in_a_thai_answer_are_fine(client, model):
+    mixed = {**GOOD, "answer": "ก่อนสอบใน Moodle ต้องแสดงบัตรประจำตัวต่อกล้อง (ID card) [1] "
+                               "แล้วระบบ face recognition จะเทียบใบหน้า [2]"}
+    model(mixed)
+    assert post(client, a_request(language="th")).json()["ok"]
+
+
+@pytest.mark.parametrize("task", ["review_set", "practice_questions", "lesson_plan"])
+def test_item_fields_are_asked_for_in_the_language_not_as_quotes(task):
+    # Measured: told "the answer, from the material", gpt-4o-mini copied the
+    # Thai sentence into an English review set's answers, three runs of three.
+    system = prompts.LESSON_TASKS[task].format(tag="t", language="English")
+    assert "in English, based on the material" in system

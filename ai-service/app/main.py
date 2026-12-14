@@ -539,6 +539,13 @@ async def lesson_task(request: Request) -> JSONResponse:
                 elif links:
                     verified, fault = None, ("the answer contains web addresses that are not "
                                              "in the material: " + ", ".join(links) + ".")
+                else:
+                    # Quotes are not in _prose: they stay in the source's
+                    # language. Everything else the reader sees is measured.
+                    fault = guard.language_fault(
+                        verified["_prose"] + verified.get("_distractors", []), task["language"])
+                    if fault:
+                        verified = None
             if verified or not spend.enough_for_another():
                 break
             note = ("\n\nYour previous reply was rejected because " + fault

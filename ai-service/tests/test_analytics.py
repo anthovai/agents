@@ -337,3 +337,58 @@ def test_the_api_description_lists_the_report(client):
     assert "/v2/analytics/report" in document["paths"]
     tasks = document["components"]["schemas"]["AnalyticsRequest"]["properties"]["task"]["enum"]
     assert set(tasks) == analytics.TASKS
+
+
+# --------------------------------------------------------------------------
+# Only what was supplied (lms-12a09503, lms-332b5d49, lms-40c78b18)
+# --------------------------------------------------------------------------
+# Told to "cover the skill gaps" with none sent, gpt-4o-mini wrote a section
+# saying there were none, citing nothing, on every run in both languages, and
+# every report was refused.
+
+def no_skills(**change):
+    body = a_request(**change)
+    body.pop("skill_gaps")
+    return body
+
+
+def test_what_was_not_supplied_is_named_so_no_section_is_written_about_it(client, model):
+    script = model({"status": "answered", "sections": [GOOD["sections"][0]]})
+    assert post(client, no_skills()).json()["ok"]
+    assert "NOT SUPPLIED (write no section about these): skill_gaps, references" \
+        in script.calls[0]["user"]
+    assert "left out entirely" in script.calls[0]["system"]
+
+
+def test_a_section_about_missing_data_is_sent_back_with_how_to_fix_it(client, model):
+    empty = {"status": "answered", "sections": [
+        GOOD["sections"][0], section("ไม่มีข้อมูลช่องว่างทักษะ", [], "ช่องว่างทักษะ")]}
+    script = model(empty, {"status": "answered", "sections": [GOOD["sections"][0]]})
+    assert post(client, no_skills()).json()["ok"]
+    assert "leave the section out" in script.calls[1]["system"]
+
+
+def test_a_section_citing_nothing_is_still_refused(client, model):
+    empty = {"status": "answered", "sections": [section("ไม่มีข้อมูลช่องว่างทักษะ", [])]}
+    model(empty, empty)
+    assert post(client, no_skills()).status_code == 502
+
+
+def test_a_report_in_the_wrong_language_is_refused(client, model):
+    english = {"status": "answered", "sections": [
+        section("Enrolled 420 people, 301 completed, which is 71.7%",
+                ["enrolled", "completed", "completion_rate"], "Overview")]}
+    script = model(english, english)
+    response = post(client)
+    assert response.status_code == 502
+    assert "written in English" in response.json()["error"]["message"]
+    assert "WRITE THE REPORT IN: Thai" in script.calls[0]["user"]
+
+
+def test_a_report_in_the_language_asked_for_is_accepted_whatever_the_labels(client, model):
+    english = {"status": "answered", "sections": [
+        section("Enrolled 420 people, 301 completed, which is 71.7%",
+                ["enrolled", "completed", "completion_rate"], "Overview")]}
+    model(english)
+    reply = post(client, language="en").json()
+    assert reply["ok"] and reply["language"] == "en"

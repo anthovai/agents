@@ -34,6 +34,7 @@ import secrets
 import unicodedata
 from typing import Any
 
+from . import guard
 from .contract import ContractError
 
 CONTRACT = "2.0"
@@ -309,6 +310,10 @@ def material(task: dict[str, Any]) -> tuple[str, str]:
         parts.append(f"QUESTION STYLE: {options['question_style']}")
     if task["task"] == "lesson_plan":
         parts.append(f"LESSON LENGTH: {options['duration_minutes']} minutes")
+    # Next to the question, because that is what pulled the answer into the
+    # question's language when the rule was stated only at the top.
+    parts.append(f"\nWRITE YOUR REPLY IN: {guard.LANGUAGE_NAMES[task['language']]} "
+                 "(quotes stay in the material's own language)")
     return "\n".join(parts), tag
 
 

@@ -359,8 +359,17 @@ def material(task: dict[str, Any]) -> tuple[str, str]:
         parts.append(f'<{tag} reference_id="{reference["ref_id"]}" '
                      f'title="{reference["title"].replace(chr(34), chr(39))}">\n'
                      f'{reference["text"].replace(tag, "x")}\n</{tag}>')
+    # Said in the message as well as in the rules: told only "cover the skill
+    # gaps", gpt-4o-mini wrote "there are no skill gaps" with nothing to cite
+    # every time none were sent, and every such report was refused.
+    absent = [name for name, present in (("skill_gaps", task["skill_gaps"]),
+                                         ("series", task["series"]),
+                                         ("references", task["references"])) if not present]
+    if absent:
+        parts.append(f"\nNOT SUPPLIED (write no section about these): {', '.join(absent)}")
     if task["question"]:
         parts.append(f"\nQUESTION:\n{task['question']}")
+    parts.append(f"\nWRITE THE REPORT IN: {guard.LANGUAGE_NAMES[task['language']]}")
     return "\n".join(parts), tag
 
 
@@ -406,6 +415,9 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
         missing, fault = clean(missing, "missing")
         if fault:
             return None, fault
+        fault = guard.language_fault([missing], task["language"])
+        if fault:
+            return None, fault
         sentence = {"th": "ข้อมูลสถิติที่ส่งมาไม่เพียงพอ",
                     "en": "The statistics supplied are not enough"}[task["language"]]
         return {"status": "insufficient", "sections": [],
@@ -429,7 +441,8 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
             return None, f"{where} needs text."
         refs = section.get("refs")
         if not isinstance(refs, list) or not refs or not all(isinstance(r, str) for r in refs):
-            return None, f"{where} needs refs: the ids of the data it rests on."
+            return None, (f"{where} needs refs: the ids of the data it rests on. If it "
+                          "rests on no data that was supplied, leave the section out.")
         unknown = [r for r in refs if r not in ids]
         if unknown:
             return None, f"{where} names {unknown[0]}, which is not the id of anything supplied."
@@ -454,4 +467,8 @@ def check(reply: dict[str, Any] | None, task: dict[str, Any]) -> tuple[dict | No
         out.append({"heading": heading, "text": text, "refs": list(dict.fromkeys(refs)),
                     "figures": figures})
 
+    fault = guard.language_fault([s["heading"] + "\n" + s["text"] for s in out],
+                                 task["language"])
+    if fault:
+        return None, fault
     return {"status": "answered", "sections": out, "answer": "", "missing": ""}, ""

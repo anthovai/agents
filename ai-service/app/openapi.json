@@ -1567,7 +1567,7 @@
               "auto"
             ],
             "default": "auto",
-            "description": "auto follows the question, or the material when there is no question."
+            "description": "th or en is the reader's choice and overrides the language of the question and the material; every piece of text the model writes is checked, quotes excepted, and a reply in another language is refused (502 generation_failed). auto follows the question, or the material when there is no question."
           },
           "question": {
             "type": "string",
@@ -1713,7 +1713,8 @@
             "enum": [
               "th",
               "en"
-            ]
+            ],
+            "description": "The language the text is actually written in: checked, not assumed. Quotes keep the material's own language."
           },
           "answer": {
             "type": "string",
@@ -1945,7 +1946,8 @@
               "en",
               "auto"
             ],
-            "default": "auto"
+            "default": "auto",
+            "description": "th or en is the reader's choice and overrides the language of the question and the material; every piece of text the model writes is checked, quotes excepted, and a reply in another language is refused (502 generation_failed). auto follows the question, or the data's labels when there is no question."
           },
           "question": {
             "type": "string",
@@ -2222,7 +2224,8 @@
             "enum": [
               "th",
               "en"
-            ]
+            ],
+            "description": "The language the text is actually written in: checked, not assumed. Quotes keep the material's own language."
           },
           "sections": {
             "type": "array",

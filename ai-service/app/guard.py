@@ -176,3 +176,54 @@ given. Answer again using only the numbers exactly as they appear there. Do not
 add them up, convert them, or work out a percentage. If the number the learner
 asked for is not in the material, say that you do not have it.
 """
+
+
+# --------------------------------------------------------------------------
+# The language asked for
+# --------------------------------------------------------------------------
+# An explicit "language" is the reader's choice. Told "Write in English" once
+# in the middle of the prompt, gpt-4o-mini answered a Thai question about an
+# English document in Thai, and the response still said "language": "en".
+# The instruction is now stronger, and this is what makes it a promise: the
+# text the reader will see is measured, and a reply in the wrong language is
+# sent back once and then refused, so "language" in a response is always the
+# language the text is actually in.
+#
+# Measured by script, which is all the two supported languages need: share of
+# letters that are Thai. Quotes copied from the material are not passed in;
+# they stay in the source's language by design. The margin is wide on both
+# sides because Thai prose carries English terms (table names, "Moodle") and
+# English prose may name a Thai course title.
+
+_THAI_LETTER = re.compile(r"[฀-๿]")
+LANGUAGE_MIN_LETTERS = 20
+THAI_SHARE_FOR_THAI = 0.25
+THAI_SHARE_FOR_ENGLISH = 0.15
+
+LANGUAGE_NAMES = {"th": "Thai", "en": "English"}
+
+
+def thai_share(text: str) -> float | None:
+    """Share of the letters in `text` that are Thai, or None if too few to tell."""
+    letters = [c for c in _URL_IN_TEXT.sub(" ", text) if c.isalpha()]
+    if len(letters) < LANGUAGE_MIN_LETTERS:
+        return None
+    return sum(1 for c in letters if _THAI_LETTER.match(c)) / len(letters)
+
+
+def language_fault(texts: list[str], language: str) -> str:
+    """Why `texts` are not in `language`, phrased for the retry; "" if they are."""
+    share = thai_share(" \n ".join(t for t in texts if t))
+    if share is None or language not in LANGUAGE_NAMES:
+        return ""
+    if language == "en" and share > THAI_SHARE_FOR_ENGLISH:
+        wrote = "Thai"
+    elif language == "th" and share < THAI_SHARE_FOR_THAI:
+        wrote = "English"
+    else:
+        return ""
+    want = LANGUAGE_NAMES[language]
+    return (f"the reply is written in {wrote}, but the language asked for is {want}. "
+            f"Write every piece of text in {want}, whatever language the question or "
+            "the material is in; keep only quotes copied from the material in their "
+            "own language.")

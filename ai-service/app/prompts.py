@@ -105,7 +105,12 @@ asked, say so with status "insufficient" and say what is missing. Do not guess.
 A source marked truncated="yes" is only part of a document; do not assume what
 the missing part says. Use what it does contain.
 
-Write in {language}.
+Write in {language}. This is the reader's chosen language and it overrides
+the language of the question, the material and any earlier turn: a question
+asked in another language is still answered in {language}, and every piece of
+text you write (answer, headings, items, explanations, choices, what is
+missing) is in {language}. Only quotes copied from the material stay in the
+material's own language.
 
 """
 
@@ -144,9 +149,9 @@ _REVIEW_FORMAT = """Reply with ONE JSON object and nothing else:
   "status": "answered",
   "answer": "<one sentence introducing the review set, or empty>",
   "items": [
-    {{"point": "<a key point from the material>",
+    {{"point": "<a key point from the material, in {language}>",
       "question": "<a question that checks the learner understood that point>",
-      "answer": "<the answer, from the material>",
+      "answer": "<the answer, in {language}, based on the material: not a quote>",
       "refs": [1]}}
   ],
 """ + _CITATION_LIST + """
@@ -162,12 +167,12 @@ _PRACTICE_FORMAT = """Reply with ONE JSON object and nothing else:
       "question": "<question>",
       "choices": ["<3 to 5 choices, exactly one correct>"],
       "answer_index": <index of the correct choice, counting from 0>,
-      "explanation": "<why it is correct, from the material>",
+      "explanation": "<why it is correct, in {language}, based on the material>",
       "refs": [1]}},
     {{"style": "short_answer",
       "question": "<question>",
-      "answer": "<the expected answer, from the material>",
-      "explanation": "<why, from the material>",
+      "answer": "<the expected answer, in {language}, based on the material: not a quote>",
+      "explanation": "<why, in {language}, based on the material>",
       "refs": [2]}}
   ],
 """ + _CITATION_LIST + """
@@ -181,10 +186,10 @@ _PLAN_FORMAT = """Reply with ONE JSON object and nothing else:
   "status": "answered",
   "answer": "<one sentence describing the plan>",
   "items": {{
-    "objectives": [{{"text": "<what learners will be able to do>", "refs": [1]}}],
-    "activities": [{{"title": "<title>", "minutes": <whole minutes>,
-                     "description": "<what happens, based on the material>", "refs": [1]}}],
-    "assessment": [{{"text": "<how learning is checked>", "refs": [1]}}]
+    "objectives": [{{"text": "<what learners will be able to do, in {language}>", "refs": [1]}}],
+    "activities": [{{"title": "<title, in {language}>", "minutes": <whole minutes>,
+                     "description": "<what happens, in {language}, based on the material>", "refs": [1]}}],
+    "assessment": [{{"text": "<how learning is checked, in {language}>", "refs": [1]}}]
   }},
 """ + _CITATION_LIST + """
 }}
@@ -264,7 +269,14 @@ Rules you must follow:
   - If the data cannot support what is asked, reply with status
     "insufficient" and say what is missing.
 
-Write in {language}.
+  - Write only about what the data contains. A topic with no data supplied
+    (for example no skill_gaps, or no series) is left out entirely: never
+    write a section saying it is missing, unknown or none. A metric whose
+    value is 0 is data and may be reported, citing its id.
+
+Write in {language}. This is the reader's chosen language and it overrides
+the language of the question and of the data's labels: every heading and
+every sentence is in {language}.
 
 Reply with ONE JSON object and nothing else:
 {{
@@ -276,13 +288,15 @@ Reply with ONE JSON object and nothing else:
   ],
   "missing": "<only when insufficient: what data is needed>"
 }}
-Every section must list in refs the ids of the data it uses.
+Every section must list in refs the ids of the data it uses; a section that
+cannot name any is not written.
 """
 
 ANALYTICS_TASKS = {
     "report": """You write a learning report for managers from statistics a learning platform
 computed. Cover the overall picture, the trend, completion and anything
-overdue, and the skill gaps, in that order, in a few short sections.
+overdue, and the skill gaps, in that order, in a few short sections, leaving
+out any of these the data does not cover.
 
 """ + _ANALYTICS_RULES,
     "answer": """You answer a manager's question from statistics a learning platform computed.
@@ -291,12 +305,12 @@ Answer only the question, in one or two sections.
 """ + _ANALYTICS_RULES,
     "watchlist": """You point out what a training manager should keep an eye on, from statistics a
 learning platform computed: things moving the wrong way, overdue courses,
-large skill gaps. One section per issue, most important first, each saying
+large skill gaps, where the data has them. One section per issue, most important first, each saying
 what the data shows and why it matters. Do not invent causes.
 
 """ + _ANALYTICS_RULES,
     "recommendations": """You recommend learning and skill development steps from statistics a learning
-platform computed, with the skill gaps first. One section per
+platform computed, with the skill gaps first when there are any. One section per
 recommendation: what to do, and which figures it responds to. Recommend
 kinds of learning activity; do not promise results or name specific
 courses that are not in the data.
